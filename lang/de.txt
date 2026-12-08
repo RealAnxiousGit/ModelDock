@@ -1,0 +1,430 @@
+# Deutsch (German) translation of ModelDock.
+
+1. Select a model from the list (use Models -> Import Model to add other GGUFs or video/image model servers).
+1. Wähle ein Modell aus der Liste (über Modelle -> Modell importieren fügst du weitere GGUFs oder Video-/Bildserver hinzu).
+
+2. Choose a context size (32K or 64K for Full-GPU; enable Low-VRAM Mode when other apps use GPU memory).
+2. Wähle eine Kontextgröße (32K oder 64K für Voll-GPU; aktiviere den Niedrig-VRAM-Modus, wenn andere Apps GPU-Speicher belegen).
+
+3. Check the bottom-left status circle: Green = ready/running, Red = insufficient VRAM, Yellow = context nearly full.
+3. Prüfe den Statuskreis unten links: Grün = bereit/aktiv, Rot = zu wenig VRAM, Gelb = Kontext fast voll.
+
+4. Check 'Also open the GUI in my web browser' to launch your preferred Web UI automatically.
+4. Aktiviere 'Oberfläche auch im Webbrowser öffnen', um deine bevorzugte Web-UI automatisch zu starten.
+
+5. Click Start. Closing ModelDock leaves the model running; reopening it shows Stop for the active server.
+5. Klicke auf Starten. Beim Schließen von ModelDock läuft das Modell weiter; beim erneuten Öffnen erscheint Stoppen.
+
+6. Use Tools -> Import from Agent to sync skills, rules, MCP configs, and memories from other AI agents.
+6. Nutze Werkzeuge -> Von Agent importieren, um Skills, Regeln, MCP-Configs und Speicher anderer KI-Agenten zu synchronisieren.
+
+About {0}
+Über {0}
+
+Added {0} newly discovered GGUF models.
+{0} neu gefundene GGUF-Modelle hinzugefügt.
+
+Also open the GUI in my web browser
+Oberfläche auch im Webbrowser öffnen
+
+Browse...
+Durchsuchen...
+
+Built with Python, native Win32 dialogs, Pillow, and PyInstaller.
+Erstellt mit Python, nativen Win32-Dialogen, Pillow und PyInstaller.
+
+Cancel
+Abbrechen
+
+Check for updates
+Nach Updates suchen
+
+Check for updates on startup
+Beim Start nach Updates suchen
+
+Checking GPU VRAM...
+GPU-VRAM wird geprüft...
+
+Checking GitHub releases...
+GitHub-Releases werden geprüft...
+
+Close
+Schließen
+
+Context Size:
+Kontextgröße:
+
+Could not apply update: {0}
+Update konnte nicht angewendet werden: {0}
+
+Could not update startup registry: {0}
+Autostart-Eintrag konnte nicht aktualisiert werden: {0}
+
+Current version: v{0}
+Aktuelle Version: v{0}
+
+Custom CLI Flags:
+Eigene CLI-Flags:
+
+Default Context
+Standardkontext
+
+Default Context:
+Standardkontext:
+
+Default Host:
+Standard-Host:
+
+Default Port:
+Standard-Port:
+
+Enable MTP Speculative Drafter
+MTP-Spekulations-Drafter aktivieren
+
+Enable Vision Projector
+Vision-Projektor aktivieren
+
+Est. VRAM
+Gesch. VRAM
+
+Est. VRAM (MB, 0=auto):
+Gesch. VRAM (MB, 0=Auto):
+
+Exit
+Beenden
+
+File...
+Datei...
+
+Folder...
+Ordner...
+
+Found {0} items. Click Import to apply them to your local AI setup.
+{0} Elemente gefunden. Klicke auf Importieren, um sie anzuwenden.
+
+GPU / VRAM Usage
+GPU- / VRAM-Auslastung
+
+GPU / VRAM Usage...
+GPU- / VRAM-Auslastung...
+
+GPU Layers:
+GPU-Layer:
+
+GPU unavailable
+GPU nicht verfügbar
+
+General
+Allgemein
+
+GitHub Repo (owner/repo):
+GitHub-Repo (Owner/Repo):
+
+GitHub Token (private repo):
+GitHub-Token (privates Repo):
+
+Health Check URL:
+Health-Check-URL:
+
+Help
+Hilfe
+
+Import
+Importieren
+
+Import Model
+Modell importieren
+
+Import Model...
+Modell importieren...
+
+Import from Agent
+Von Agent importieren
+
+Import from Agent...
+Von Agent importieren...
+
+Imported {0} skills, {1} rules, {2} MCP configs, and {3} memory folders into {4}.
+{0} Skills, {1} Regeln, {2} MCP-Configs und {3} Speicherordner nach {4} importiert.
+
+Installed Local Models
+Installierte lokale Modelle
+
+Insufficient VRAM
+Unzureichender VRAM
+
+Item
+Element
+
+Language:
+Sprache:
+
+Launch Command:
+Startbefehl:
+
+Localization system modeled on RustCleanup (12 languages).
+Sprachsystem nach dem Vorbild von RustCleanup (12 Sprachen).
+
+Location / Details
+Ort / Details
+
+Low-VRAM / Coexist Mode (partial CPU offload)
+Niedrig-VRAM / Koexistenzmodus (teilweise CPU-Auslagerung)
+
+Low-VRAM Layers:
+Niedrig-VRAM-Layer:
+
+MTP Drafter (optional):
+MTP-Drafter (optional):
+
+Model
+Modell
+
+Model File / Folder:
+Modelldatei / Ordner:
+
+Model Name:
+Modellname:
+
+Model Settings
+Modelleinstellungen
+
+Model Settings...
+Modelleinstellungen...
+
+Model Type:
+Modelltyp:
+
+Model Web UI URL:
+Modell-Web-UI-URL:
+
+Models
+Modelle
+
+N/A
+k. A.
+
+Native Win32 launcher and manager for local AI models (llama.cpp GGUF, video, image, and custom local servers).
+Nativer Win32-Starter für lokale KI-Modelle (llama.cpp GGUF, Video-, Bild- und eigene Server).
+
+No model selected
+Kein Modell ausgewählt
+
+No new GGUF models were found.
+Keine neuen GGUF-Modelle gefunden.
+
+No server log files found yet.
+Noch keine Server-Protokolldateien vorhanden.
+
+No skills, rules, MCP configs, or memories found for this agent.
+Keine Skills, Regeln, MCP-Configs oder Speicher für diesen Agenten gefunden.
+
+Numeric fields (layers, port, VRAM) must be whole numbers.
+Zahlenfelder (Layer, Port, VRAM) müssen ganze Zahlen sein.
+
+OK
+OK
+
+Open Web UI
+Web-UI öffnen
+
+Optional if already logged into GitHub CLI (gh auth login).
+Optional, wenn bereits über GitHub CLI (gh auth login) angemeldet.
+
+Please enter a model name.
+Bitte gib einen Modellnamen ein.
+
+Please select a GGUF model file.
+Bitte wähle eine GGUF-Modelldatei aus.
+
+Please specify a launch command for this model server.
+Bitte gib einen Startbefehl für diesen Modellserver an.
+
+Port and VRAM safety buffer must be whole numbers.
+Port und VRAM-Puffer müssen ganze Zahlen sein.
+
+Port:
+Port:
+
+Preferences
+Einstellungen
+
+Preferences...
+Einstellungen...
+
+Preferred GUI:
+Bevorzugte GUI:
+
+Quick-Start Guide
+Schnellstartanleitung
+
+Ready to start
+Startbereit
+
+Refresh
+Aktualisieren
+
+Remove Selected Model
+Ausgewähltes Modell entfernen
+
+Remove {0} from the list? (Model files on disk are kept.)
+{0} aus der Liste entfernen? (Dateien auf der Festplatte bleiben erhalten.)
+
+Repository: {0}
+Repository: {0}
+
+Restart Server
+Server neu starten
+
+Running
+Läuft
+
+Save
+Speichern
+
+Scan
+Scannen
+
+Scan Installed Models
+Nach installierten Modellen suchen
+
+Select GGUF File
+GGUF-Datei auswählen
+
+Select Local Model Directory
+Lokalen Modellordner auswählen
+
+Select Local Model File
+Lokale Modelldatei auswählen
+
+Select Preferred Web GUI Launcher or Executable
+Bevorzugten Web-GUI-Starter auswählen
+
+Select Working Directory
+Arbeitsverzeichnis auswählen
+
+Select a model to edit its settings.
+Wähle ein Modell aus, um es zu bearbeiten.
+
+Select an agent and click Scan to discover skills, rules, MCP configs, and memories.
+Wähle einen Agenten und klicke auf Scannen, um Skills, Regeln, MCP und Speicher zu finden.
+
+Select llama-server.exe
+llama-server.exe auswählen
+
+Select or import a model first.
+Wähle oder importiere zuerst ein Modell.
+
+Server & Updates
+Server & Updates
+
+Server Logs
+Server-Protokolle
+
+Source Agent:
+Quell-Agent:
+
+Start
+Starten
+
+Start on system boot
+Beim Systemstart starten
+
+Starting {0}...
+{0} wird gestartet...
+
+Starting...
+Startet...
+
+Status
+Status
+
+Stop
+Stoppen
+
+Stopped
+Gestoppt
+
+Stopping model server and releasing VRAM...
+Modellserver wird gestoppt und VRAM freigegeben...
+
+Stopping...
+Stoppt...
+
+System Default
+Systemstandard
+
+Tools
+Werkzeuge
+
+Type
+Typ
+
+Update check failed: {0}
+Update-Prüfung fehlgeschlagen: {0}
+
+VRAM Safety Buffer (MB):
+VRAM-Sicherheitspuffer (MB):
+
+Video / Image / Custom Server Settings
+Video- / Bild- / Benutzerdefinierter Server
+
+View Server Logs...
+Server-Protokolle anzeigen...
+
+Vision Projector (mmproj):
+Vision-Projektor (mmproj):
+
+Web UI URL:
+Web-UI-URL:
+
+Working Directory:
+Arbeitsverzeichnis:
+
+You're on the latest version!
+Du verwendest bereits die neueste Version!
+
+llama-server.exe Path:
+Pfad zu llama-server.exe:
+
+llama.cpp (GGUF) Settings
+llama.cpp (GGUF)-Einstellungen
+
+nvidia-smi did not detect an NVIDIA GPU.
+nvidia-smi hat keine NVIDIA-GPU erkannt.
+
+{0} will restart now
+{0} wird jetzt neu gestartet
+
+Flash Attention
+Flash Attention
+
+KV Cache:
+KV-Cache:
+
+KV Cache K:
+KV-Cache K:
+
+KV Cache V:
+KV-Cache V:
+
+Copy MCP Server Configuration
+MCP-Serverkonfiguration kopieren
+
+Copies a ModelDock-Tools entry to paste into your mcp_config.json file.
+Kopiert einen ModelDock-Tools-Eintrag zum Einfügen in deine mcp_config.json.
+
+{0} MCP configuration copied to clipboard. Paste it into your mcp_config.json file.
+{0}-MCP-Konfiguration in die Zwischenablage kopiert. Füge sie in deine mcp_config.json ein.
+
+Could not copy to clipboard: {0}
+Kopieren in die Zwischenablage fehlgeschlagen: {0}
+
+Context {0}% full
+Kontext zu {0}% voll
+
+2. Choose context size, Flash Attention, and KV Cache (q8_0 or q4_0 saves VRAM; enable Low-VRAM Mode when other apps use GPU memory).
+2. Wähle Kontextgröße, Flash Attention und KV-Cache (q8_0 oder q4_0 spart VRAM; aktiviere den Low-VRAM-Modus, wenn andere Apps GPU-Speicher nutzen).
+
+7. Open Tools -> Preferences and click Copy MCP Server Configuration to connect ModelDock-Tools to an AI assistant.
+7. Öffne Werkzeuge -> Einstellungen und klicke auf MCP-Serverkonfiguration kopieren, um ModelDock-Tools mit einem KI-Assistenten zu verbinden.

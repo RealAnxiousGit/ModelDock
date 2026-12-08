@@ -1,0 +1,430 @@
+# 简体中文 (Simplified Chinese) translation of ModelDock.
+
+1. Select a model from the list (use Models -> Import Model to add other GGUFs or video/image model servers).
+1. 从列表中选择模型（使用 模型 -> 导入模型 可添加其他 GGUF 或视频/图像模型服务器）。
+
+2. Choose a context size (32K or 64K for Full-GPU; enable Low-VRAM Mode when other apps use GPU memory).
+2. 选择上下文大小（全 GPU 选 32K 或 64K；其他应用占用显存时启用低显存模式）。
+
+3. Check the bottom-left status circle: Green = ready/running, Red = insufficient VRAM, Yellow = context nearly full.
+3. 查看左下角状态圆点：绿色=就绪/运行中，红色=显存不足，黄色=上下文接近上限。
+
+4. Check 'Also open the GUI in my web browser' to launch your preferred Web UI automatically.
+4. 勾选“同时在浏览器中打开界面”可在启动时自动打开首选 Web UI。
+
+5. Click Start. Closing ModelDock leaves the model running; reopening it shows Stop for the active server.
+5. 点击“启动”。关闭 ModelDock 不会停止后台模型；重新打开时会自动显示“停止”。
+
+6. Use Tools -> Import from Agent to sync skills, rules, MCP configs, and memories from other AI agents.
+6. 使用 工具 -> 从代理导入 可同步其他 AI 代理的技能、规则、MCP 配置和记忆。
+
+About {0}
+关于 {0}
+
+Added {0} newly discovered GGUF models.
+已添加 {0} 个新发现的 GGUF 模型。
+
+Also open the GUI in my web browser
+同时在浏览器中打开界面
+
+Browse...
+浏览...
+
+Built with Python, native Win32 dialogs, Pillow, and PyInstaller.
+使用 Python、原生 Win32 对话框、Pillow 和 PyInstaller 构建。
+
+Cancel
+取消
+
+Check for updates
+检查更新
+
+Check for updates on startup
+启动时检查更新
+
+Checking GPU VRAM...
+正在检查 GPU 显存...
+
+Checking GitHub releases...
+正在检查 GitHub 发布版本...
+
+Close
+关闭
+
+Context Size:
+上下文大小：
+
+Could not apply update: {0}
+无法应用更新：{0}
+
+Could not update startup registry: {0}
+无法更新开机启动注册表：{0}
+
+Current version: v{0}
+当前版本：v{0}
+
+Custom CLI Flags:
+自定义 CLI 参数：
+
+Default Context
+默认上下文
+
+Default Context:
+默认上下文：
+
+Default Host:
+默认主机：
+
+Default Port:
+默认端口：
+
+Enable MTP Speculative Drafter
+启用 MTP 推测草稿头
+
+Enable Vision Projector
+启用视觉投影器
+
+Est. VRAM
+预计显存
+
+Est. VRAM (MB, 0=auto):
+预计显存 (MB, 0=自动)：
+
+Exit
+退出
+
+File...
+文件...
+
+Folder...
+文件夹...
+
+Found {0} items. Click Import to apply them to your local AI setup.
+找到 {0} 项。点击“导入”应用到本地 AI 环境。
+
+GPU / VRAM Usage
+GPU / 显存使用情况
+
+GPU / VRAM Usage...
+GPU / 显存使用情况...
+
+GPU Layers:
+GPU 层数：
+
+GPU unavailable
+GPU 不可用
+
+General
+常规
+
+GitHub Repo (owner/repo):
+GitHub 仓库 (owner/repo)：
+
+GitHub Token (private repo):
+GitHub 令牌（私有仓库）：
+
+Health Check URL:
+健康检查 URL：
+
+Help
+帮助
+
+Import
+导入
+
+Import Model
+导入模型
+
+Import Model...
+导入模型...
+
+Import from Agent
+从代理导入
+
+Import from Agent...
+从代理导入...
+
+Imported {0} skills, {1} rules, {2} MCP configs, and {3} memory folders into {4}.
+已导入 {0} 个技能、{1} 条规则、{2} 个 MCP 配置和 {3} 个记忆目录到 {4}。
+
+Installed Local Models
+已安装的本地模型
+
+Insufficient VRAM
+显存不足
+
+Item
+项目
+
+Language:
+语言：
+
+Launch Command:
+启动命令：
+
+Localization system modeled on RustCleanup (12 languages).
+采用与 RustCleanup 相同的本地化系统（支持 12 种语言）。
+
+Location / Details
+位置 / 详情
+
+Low-VRAM / Coexist Mode (partial CPU offload)
+低显存 / 共存模式（部分 CPU 卸载）
+
+Low-VRAM Layers:
+低显存层数：
+
+MTP Drafter (optional):
+MTP 草稿头（可选）：
+
+Model
+模型
+
+Model File / Folder:
+模型文件 / 文件夹：
+
+Model Name:
+模型名称：
+
+Model Settings
+模型设置
+
+Model Settings...
+模型设置...
+
+Model Type:
+模型类型：
+
+Model Web UI URL:
+模型 Web UI 地址：
+
+Models
+模型
+
+N/A
+不适用
+
+Native Win32 launcher and manager for local AI models (llama.cpp GGUF, video, image, and custom local servers).
+原生 Win32 本地 AI 模型启动与管理器（支持 llama.cpp GGUF、视频、图像及自定义本地服务器）。
+
+No model selected
+未选择模型
+
+No new GGUF models were found.
+未发现新的 GGUF 模型。
+
+No server log files found yet.
+尚未生成服务器日志文件。
+
+No skills, rules, MCP configs, or memories found for this agent.
+未找到该代理的技能、规则、MCP 配置或记忆。
+
+Numeric fields (layers, port, VRAM) must be whole numbers.
+数字字段（层数、端口、显存）必须为整数。
+
+OK
+确定
+
+Open Web UI
+打开 Web UI
+
+Optional if already logged into GitHub CLI (gh auth login).
+如果已通过 GitHub CLI (gh auth login) 登录，则可留空。
+
+Please enter a model name.
+请输入模型名称。
+
+Please select a GGUF model file.
+请选择 GGUF 模型文件。
+
+Please specify a launch command for this model server.
+请为此模型服务器指定启动命令。
+
+Port and VRAM safety buffer must be whole numbers.
+端口和显存安全余量必须为整数。
+
+Port:
+端口：
+
+Preferences
+首选项
+
+Preferences...
+首选项...
+
+Preferred GUI:
+首选界面：
+
+Quick-Start Guide
+快速入门指南
+
+Ready to start
+准备就绪
+
+Refresh
+刷新
+
+Remove Selected Model
+移除所选模型
+
+Remove {0} from the list? (Model files on disk are kept.)
+要从列表中移除 {0} 吗？（磁盘上的模型文件不会被删除。）
+
+Repository: {0}
+仓库：{0}
+
+Restart Server
+重启服务器
+
+Running
+运行中
+
+Save
+保存
+
+Scan
+扫描
+
+Scan Installed Models
+扫描已安装模型
+
+Select GGUF File
+选择 GGUF 文件
+
+Select Local Model Directory
+选择本地模型目录
+
+Select Local Model File
+选择本地模型文件
+
+Select Preferred Web GUI Launcher or Executable
+选择首选 Web UI 启动器或程序
+
+Select Working Directory
+选择工作目录
+
+Select a model to edit its settings.
+请先选择要编辑设置的模型。
+
+Select an agent and click Scan to discover skills, rules, MCP configs, and memories.
+选择源代理并点击“扫描”以发现技能、规则、MCP 配置和记忆。
+
+Select llama-server.exe
+选择 llama-server.exe
+
+Select or import a model first.
+请先选择或导入一个模型。
+
+Server & Updates
+服务器与更新
+
+Server Logs
+服务器日志
+
+Source Agent:
+源代理：
+
+Start
+启动
+
+Start on system boot
+开机自动启动
+
+Starting {0}...
+正在启动 {0}...
+
+Starting...
+正在启动...
+
+Status
+状态
+
+Stop
+停止
+
+Stopped
+已停止
+
+Stopping model server and releasing VRAM...
+正在停止模型服务器并释放显存...
+
+Stopping...
+正在停止...
+
+System Default
+跟随系统
+
+Tools
+工具
+
+Type
+类型
+
+Update check failed: {0}
+检查更新失败：{0}
+
+VRAM Safety Buffer (MB):
+显存安全余量 (MB)：
+
+Video / Image / Custom Server Settings
+视频 / 图像 / 自定义服务器设置
+
+View Server Logs...
+查看服务器日志...
+
+Vision Projector (mmproj):
+视觉投影器 (mmproj)：
+
+Web UI URL:
+Web UI 地址：
+
+Working Directory:
+工作目录：
+
+You're on the latest version!
+您当前已是最新版本！
+
+llama-server.exe Path:
+llama-server.exe 路径：
+
+llama.cpp (GGUF) Settings
+llama.cpp (GGUF) 设置
+
+nvidia-smi did not detect an NVIDIA GPU.
+nvidia-smi 未检测到 NVIDIA 显卡。
+
+{0} will restart now
+{0} 即将重新启动
+
+Flash Attention
+Flash Attention
+
+KV Cache:
+KV 缓存:
+
+KV Cache K:
+KV 缓存 K:
+
+KV Cache V:
+KV 缓存 V:
+
+Copy MCP Server Configuration
+复制 MCP 服务器配置
+
+Copies a ModelDock-Tools entry to paste into your mcp_config.json file.
+复制 ModelDock-Tools 配置项，以便粘贴到你的 mcp_config.json 文件中。
+
+{0} MCP configuration copied to clipboard. Paste it into your mcp_config.json file.
+已将 {0} 的 MCP 配置复制到剪贴板。请粘贴到你的 mcp_config.json 文件中。
+
+Could not copy to clipboard: {0}
+无法复制到剪贴板: {0}
+
+Context {0}% full
+上下文已使用 {0}%
+
+2. Choose context size, Flash Attention, and KV Cache (q8_0 or q4_0 saves VRAM; enable Low-VRAM Mode when other apps use GPU memory).
+2. 选择上下文大小、Flash Attention 和 KV 缓存（q8_0 或 q4_0 可节省显存；当其他应用占用显存时可开启低显存模式）。
+
+7. Open Tools -> Preferences and click Copy MCP Server Configuration to connect ModelDock-Tools to an AI assistant.
+7. 打开 工具 -> 偏好设置 并点击 复制 MCP 服务器配置，即可将 ModelDock-Tools 连接到 AI 助手。

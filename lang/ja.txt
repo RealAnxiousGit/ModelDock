@@ -1,0 +1,430 @@
+# 日本語 (Japanese) translation of ModelDock.
+
+1. Select a model from the list (use Models -> Import Model to add other GGUFs or video/image model servers).
+1. リストからモデルを選択します（他のGGUFや動画/画像モデルサーバーを追加するには モデル -> モデルをインポート を使用）。
+
+2. Choose a context size (32K or 64K for Full-GPU; enable Low-VRAM Mode when other apps use GPU memory).
+2. コンテキストサイズを選択します（フルGPUは32K/64K、他アプリがVRAMを使用中は低VRAMモードを有効化）。
+
+3. Check the bottom-left status circle: Green = ready/running, Red = insufficient VRAM, Yellow = context nearly full.
+3. 左下のステータス円を確認：緑＝起動可能/稼働中、赤＝VRAM不足、黄＝コンテキスト残量少。
+
+4. Check 'Also open the GUI in my web browser' to launch your preferred Web UI automatically.
+4. 「WebブラウザでGUIも開く」にチェックすると、設定したWeb UIを自動で開きます。
+
+5. Click Start. Closing ModelDock leaves the model running; reopening it shows Stop for the active server.
+5. 「起動」をクリックします。ModelDockを閉じてもモデルは稼働し続け、再起動時は「停止」が表示されます。
+
+6. Use Tools -> Import from Agent to sync skills, rules, MCP configs, and memories from other AI agents.
+6. ツール -> エージェントからインポート で他エージェントのスキル、ルール、MCP設定、メモリを同期できます。
+
+About {0}
+{0} について
+
+Added {0} newly discovered GGUF models.
+新しく見つかったGGUFモデルを {0} 件追加しました。
+
+Also open the GUI in my web browser
+WebブラウザでGUIも開く
+
+Browse...
+参照...
+
+Built with Python, native Win32 dialogs, Pillow, and PyInstaller.
+Python、ネイティブWin32ダイアログ、Pillow、PyInstallerで構築。
+
+Cancel
+キャンセル
+
+Check for updates
+アップデートを確認
+
+Check for updates on startup
+起動時にアップデートを確認
+
+Checking GPU VRAM...
+GPU VRAMを確認中...
+
+Checking GitHub releases...
+GitHubリリースを確認中...
+
+Close
+閉じる
+
+Context Size:
+コンテキスト長:
+
+Could not apply update: {0}
+アップデートを適用できませんでした: {0}
+
+Could not update startup registry: {0}
+スタートアップ登録を更新できませんでした: {0}
+
+Current version: v{0}
+現在のバージョン: v{0}
+
+Custom CLI Flags:
+カスタムCLI引数:
+
+Default Context
+既定コンテキスト
+
+Default Context:
+既定コンテキスト:
+
+Default Host:
+既定ホスト:
+
+Default Port:
+既定ポート:
+
+Enable MTP Speculative Drafter
+MTP投機的ドラフターを有効化
+
+Enable Vision Projector
+ビジョンプロジェクターを有効化
+
+Est. VRAM
+推定VRAM
+
+Est. VRAM (MB, 0=auto):
+推定VRAM (MB, 0=自動):
+
+Exit
+終了
+
+File...
+ファイル...
+
+Folder...
+フォルダ...
+
+Found {0} items. Click Import to apply them to your local AI setup.
+{0} 件見つかりました。「インポート」でローカル環境に反映します。
+
+GPU / VRAM Usage
+GPU / VRAM 使用状況
+
+GPU / VRAM Usage...
+GPU / VRAM 使用状況...
+
+GPU Layers:
+GPUレイヤー:
+
+GPU unavailable
+GPU利用不可
+
+General
+一般
+
+GitHub Repo (owner/repo):
+GitHubリポジトリ (owner/repo):
+
+GitHub Token (private repo):
+GitHubトークン (非公開リポ用):
+
+Health Check URL:
+ヘルスチェックURL:
+
+Help
+ヘルプ
+
+Import
+インポート
+
+Import Model
+モデルをインポート
+
+Import Model...
+モデルをインポート...
+
+Import from Agent
+エージェントからインポート
+
+Import from Agent...
+エージェントからインポート...
+
+Imported {0} skills, {1} rules, {2} MCP configs, and {3} memory folders into {4}.
+スキル {0}件、ルール {1}件、MCP {2}件、メモリ {3}件を {4} にインポートしました。
+
+Installed Local Models
+インストール済みローカルモデル
+
+Insufficient VRAM
+VRAM不足
+
+Item
+項目
+
+Language:
+言語:
+
+Launch Command:
+起動コマンド:
+
+Localization system modeled on RustCleanup (12 languages).
+RustCleanupと同じ多言語システム（12言語）を採用。
+
+Location / Details
+場所 / 詳細
+
+Low-VRAM / Coexist Mode (partial CPU offload)
+低VRAM / 共存モード（一部CPUオフロード）
+
+Low-VRAM Layers:
+低VRAMレイヤー:
+
+MTP Drafter (optional):
+MTPドラフター (任意):
+
+Model
+モデル
+
+Model File / Folder:
+モデルファイル / フォルダ:
+
+Model Name:
+モデル名:
+
+Model Settings
+モデル設定
+
+Model Settings...
+モデル設定...
+
+Model Type:
+モデル種別:
+
+Model Web UI URL:
+モデルWeb UI URL:
+
+Models
+モデル
+
+N/A
+該当なし
+
+Native Win32 launcher and manager for local AI models (llama.cpp GGUF, video, image, and custom local servers).
+ローカルAIモデル用ネイティブWin32ランチャー（llama.cpp GGUF、動画、画像、カスタムサーバー対応）。
+
+No model selected
+モデル未選択
+
+No new GGUF models were found.
+新しいGGUFモデルは見つかりませんでした。
+
+No server log files found yet.
+サーバーログはまだありません。
+
+No skills, rules, MCP configs, or memories found for this agent.
+このエージェントのスキル、ルール、MCP設定、メモリは見つかりませんでした。
+
+Numeric fields (layers, port, VRAM) must be whole numbers.
+数値項目（レイヤー、ポート、VRAM）は整数で入力してください。
+
+OK
+OK
+
+Open Web UI
+Web UI を開く
+
+Optional if already logged into GitHub CLI (gh auth login).
+GitHub CLI (gh auth login) でログイン済みの場合は不要です。
+
+Please enter a model name.
+モデル名を入力してください。
+
+Please select a GGUF model file.
+GGUFモデルファイルを選択してください。
+
+Please specify a launch command for this model server.
+このモデルサーバーの起動コマンドを入力してください。
+
+Port and VRAM safety buffer must be whole numbers.
+ポートとVRAM安全マージンは整数で入力してください。
+
+Port:
+ポート:
+
+Preferences
+環境設定
+
+Preferences...
+環境設定...
+
+Preferred GUI:
+使用するGUI:
+
+Quick-Start Guide
+クイックスタートガイド
+
+Ready to start
+起動準備完了
+
+Refresh
+更新
+
+Remove Selected Model
+選択モデルを削除
+
+Remove {0} from the list? (Model files on disk are kept.)
+{0} をリストから削除しますか？（ディスク上のファイルは残ります）
+
+Repository: {0}
+リポジトリ: {0}
+
+Restart Server
+サーバーを再起動
+
+Running
+稼働中
+
+Save
+保存
+
+Scan
+スキャン
+
+Scan Installed Models
+インストール済みモデルを検索
+
+Select GGUF File
+GGUFファイルを選択
+
+Select Local Model Directory
+ローカルモデルフォルダを選択
+
+Select Local Model File
+ローカルモデルファイルを選択
+
+Select Preferred Web GUI Launcher or Executable
+使用するWeb GUIの起動ファイルを選択
+
+Select Working Directory
+作業ディレクトリを選択
+
+Select a model to edit its settings.
+設定を編集するモデルを選択してください。
+
+Select an agent and click Scan to discover skills, rules, MCP configs, and memories.
+エージェントを選択し「スキャン」を押してスキル・ルール・MCP・メモリを検索します。
+
+Select llama-server.exe
+llama-server.exe を選択
+
+Select or import a model first.
+先にモデルを選択またはインポートしてください。
+
+Server & Updates
+サーバーと更新
+
+Server Logs
+サーバーログ
+
+Source Agent:
+元のエージェント:
+
+Start
+起動
+
+Start on system boot
+Windows起動時に自動起動
+
+Starting {0}...
+{0} を起動中...
+
+Starting...
+起動中...
+
+Status
+状態
+
+Stop
+停止
+
+Stopped
+停止中
+
+Stopping model server and releasing VRAM...
+モデルサーバーを停止してVRAMを解放中...
+
+Stopping...
+停止中...
+
+System Default
+システム既定
+
+Tools
+ツール
+
+Type
+種類
+
+Update check failed: {0}
+アップデート確認に失敗しました: {0}
+
+VRAM Safety Buffer (MB):
+VRAM安全マージン (MB):
+
+Video / Image / Custom Server Settings
+動画 / 画像 / カスタムサーバー設定
+
+View Server Logs...
+サーバーログを表示...
+
+Vision Projector (mmproj):
+ビジョンプロジェクター (mmproj):
+
+Web UI URL:
+Web UI URL:
+
+Working Directory:
+作業ディレクトリ:
+
+You're on the latest version!
+最新バージョンを使用しています！
+
+llama-server.exe Path:
+llama-server.exe パス:
+
+llama.cpp (GGUF) Settings
+llama.cpp (GGUF) 設定
+
+nvidia-smi did not detect an NVIDIA GPU.
+nvidia-smi がNVIDIA GPUを検出できませんでした。
+
+{0} will restart now
+{0} を今すぐ再起動します
+
+Flash Attention
+Flash Attention
+
+KV Cache:
+KV キャッシュ:
+
+KV Cache K:
+KV キャッシュ K:
+
+KV Cache V:
+KV キャッシュ V:
+
+Copy MCP Server Configuration
+MCP サーバー設定をコピー
+
+Copies a ModelDock-Tools entry to paste into your mcp_config.json file.
+mcp_config.json に貼り付ける ModelDock-Tools エントリをコピーします。
+
+{0} MCP configuration copied to clipboard. Paste it into your mcp_config.json file.
+{0} の MCP 設定をクリップボードにコピーしました。mcp_config.json に貼り付けてください。
+
+Could not copy to clipboard: {0}
+クリップボードにコピーできませんでした: {0}
+
+Context {0}% full
+コンテキスト使用率 {0}%
+
+2. Choose context size, Flash Attention, and KV Cache (q8_0 or q4_0 saves VRAM; enable Low-VRAM Mode when other apps use GPU memory).
+2. コンテキストサイズ、Flash Attention、KV キャッシュを選択します（q8_0 / q4_0 で VRAM を節約。他アプリが GPU を使う場合は低 VRAM モードを有効化）。
+
+7. Open Tools -> Preferences and click Copy MCP Server Configuration to connect ModelDock-Tools to an AI assistant.
+7. ツール -> 環境設定を開き、「MCP サーバー設定をコピー」をクリックして ModelDock-Tools を AI アシスタントに接続します。

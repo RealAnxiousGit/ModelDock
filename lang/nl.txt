@@ -1,0 +1,430 @@
+# Nederlands (Dutch) translation of ModelDock.
+
+1. Select a model from the list (use Models -> Import Model to add other GGUFs or video/image model servers).
+1. Selecteer een model uit de lijst (gebruik Modellen -> Model importeren om andere GGUF's of video-/afbeeldingsservers toe te voegen).
+
+2. Choose a context size (32K or 64K for Full-GPU; enable Low-VRAM Mode when other apps use GPU memory).
+2. Kies een contextgrootte (32K of 64K voor volledige GPU; schakel Lage-VRAM-modus in als andere apps GPU-geheugen gebruiken).
+
+3. Check the bottom-left status circle: Green = ready/running, Red = insufficient VRAM, Yellow = context nearly full.
+3. Bekijk de statuscirkel linksonder: Groen = gereed/actief, Rood = onvoldoende VRAM, Geel = context bijna vol.
+
+4. Check 'Also open the GUI in my web browser' to launch your preferred Web UI automatically.
+4. Vink 'Open de GUI ook in mijn webbrowser' aan om je favoriete Web-UI automatisch te openen.
+
+5. Click Start. Closing ModelDock leaves the model running; reopening it shows Stop for the active server.
+5. Klik op Starten. ModelDock sluiten laat het model actief; bij opnieuw openen toont het Stoppen.
+
+6. Use Tools -> Import from Agent to sync skills, rules, MCP configs, and memories from other AI agents.
+6. Gebruik Extra -> Importeren van agent om skills, regels, MCP-configuraties en geheugens te synchroniseren.
+
+About {0}
+Over {0}
+
+Added {0} newly discovered GGUF models.
+{0} nieuw gevonden GGUF-modellen toegevoegd.
+
+Also open the GUI in my web browser
+Open de GUI ook in mijn webbrowser
+
+Browse...
+Bladeren...
+
+Built with Python, native Win32 dialogs, Pillow, and PyInstaller.
+Gebouwd met Python, native Win32-dialogen, Pillow en PyInstaller.
+
+Cancel
+Annuleren
+
+Check for updates
+Controleren op updates
+
+Check for updates on startup
+Controleren op updates bij opstarten
+
+Checking GPU VRAM...
+GPU-VRAM controleren...
+
+Checking GitHub releases...
+GitHub-releases controleren...
+
+Close
+Sluiten
+
+Context Size:
+Contextgrootte:
+
+Could not apply update: {0}
+Kon update niet toepassen: {0}
+
+Could not update startup registry: {0}
+Kon opstartregister niet bijwerken: {0}
+
+Current version: v{0}
+Huidige versie: v{0}
+
+Custom CLI Flags:
+Extra CLI-opties:
+
+Default Context
+Standaardcontext
+
+Default Context:
+Standaardcontext:
+
+Default Host:
+Standaardhost:
+
+Default Port:
+Standaardpoort:
+
+Enable MTP Speculative Drafter
+MTP-speculatieve drafter inschakelen
+
+Enable Vision Projector
+Visieprojector inschakelen
+
+Est. VRAM
+Gesch. VRAM
+
+Est. VRAM (MB, 0=auto):
+Gesch. VRAM (MB, 0=auto):
+
+Exit
+Afsluiten
+
+File...
+Bestand...
+
+Folder...
+Map...
+
+Found {0} items. Click Import to apply them to your local AI setup.
+{0} items gevonden. Klik op Importeren om ze toe te passen.
+
+GPU / VRAM Usage
+GPU- / VRAM-gebruik
+
+GPU / VRAM Usage...
+GPU- / VRAM-gebruik...
+
+GPU Layers:
+GPU-lagen:
+
+GPU unavailable
+GPU niet beschikbaar
+
+General
+Algemeen
+
+GitHub Repo (owner/repo):
+GitHub-repo (owner/repo):
+
+GitHub Token (private repo):
+GitHub-token (privé-repo):
+
+Health Check URL:
+Statuscontrole-URL:
+
+Help
+Help
+
+Import
+Importeren
+
+Import Model
+Model importeren
+
+Import Model...
+Model importeren...
+
+Import from Agent
+Importeren van agent
+
+Import from Agent...
+Importeren van agent...
+
+Imported {0} skills, {1} rules, {2} MCP configs, and {3} memory folders into {4}.
+{0} skills, {1} regels, {2} MCP-configs en {3} geheugenmappen geïmporteerd naar {4}.
+
+Installed Local Models
+Geïnstalleerde lokale modellen
+
+Insufficient VRAM
+Onvoldoende VRAM
+
+Item
+Item
+
+Language:
+Taal:
+
+Launch Command:
+Startopdracht:
+
+Localization system modeled on RustCleanup (12 languages).
+Taalsysteem gebaseerd op RustCleanup (12 talen).
+
+Location / Details
+Locatie / Details
+
+Low-VRAM / Coexist Mode (partial CPU offload)
+Lage-VRAM / Co-existentiemodus (deels CPU-offload)
+
+Low-VRAM Layers:
+Lage-VRAM-lagen:
+
+MTP Drafter (optional):
+MTP-drafter (optioneel):
+
+Model
+Model
+
+Model File / Folder:
+Modelbestand / Map:
+
+Model Name:
+Modelnaam:
+
+Model Settings
+Modelinstellingen
+
+Model Settings...
+Modelinstellingen...
+
+Model Type:
+Modeltype:
+
+Model Web UI URL:
+Model Web-UI-URL:
+
+Models
+Modellen
+
+N/A
+N.v.t.
+
+Native Win32 launcher and manager for local AI models (llama.cpp GGUF, video, image, and custom local servers).
+Native Win32-launcher voor lokale AI-modellen (llama.cpp GGUF, video, afbeelding en eigen servers).
+
+No model selected
+Geen model geselecteerd
+
+No new GGUF models were found.
+Geen nieuwe GGUF-modellen gevonden.
+
+No server log files found yet.
+Nog geen serverlogbestanden gevonden.
+
+No skills, rules, MCP configs, or memories found for this agent.
+Geen skills, regels, MCP-configs of geheugens gevonden voor deze agent.
+
+Numeric fields (layers, port, VRAM) must be whole numbers.
+Numerieke velden (lagen, poort, VRAM) moeten gehele getallen zijn.
+
+OK
+OK
+
+Open Web UI
+Web-UI openen
+
+Optional if already logged into GitHub CLI (gh auth login).
+Optioneel als je al bent ingelogd bij GitHub CLI (gh auth login).
+
+Please enter a model name.
+Voer een modelnaam in.
+
+Please select a GGUF model file.
+Selecteer een GGUF-modelbestand.
+
+Please specify a launch command for this model server.
+Geef een startopdracht op voor deze modelserver.
+
+Port and VRAM safety buffer must be whole numbers.
+Poort en VRAM-veiligheidsmarge moeten gehele getallen zijn.
+
+Port:
+Poort:
+
+Preferences
+Voorkeuren
+
+Preferences...
+Voorkeuren...
+
+Preferred GUI:
+Voorkeurs-GUI:
+
+Quick-Start Guide
+Snelstartgids
+
+Ready to start
+Klaar om te starten
+
+Refresh
+Vernieuwen
+
+Remove Selected Model
+Geselecteerd model verwijderen
+
+Remove {0} from the list? (Model files on disk are kept.)
+{0} uit de lijst verwijderen? (Bestanden op schijf blijven behouden.)
+
+Repository: {0}
+Repository: {0}
+
+Restart Server
+Server herstarten
+
+Running
+Actief
+
+Save
+Opslaan
+
+Scan
+Scannen
+
+Scan Installed Models
+Zoeken naar geïnstalleerde modellen
+
+Select GGUF File
+GGUF-bestand selecteren
+
+Select Local Model Directory
+Lokale modelmap selecteren
+
+Select Local Model File
+Lokaal modelbestand selecteren
+
+Select Preferred Web GUI Launcher or Executable
+Selecteer gewenste Web-GUI-starter
+
+Select Working Directory
+Werkmap selecteren
+
+Select a model to edit its settings.
+Selecteer een model om instellingen te bewerken.
+
+Select an agent and click Scan to discover skills, rules, MCP configs, and memories.
+Selecteer een agent en klik op Scannen om skills, regels, MCP en geheugens te vinden.
+
+Select llama-server.exe
+Selecteer llama-server.exe
+
+Select or import a model first.
+Selecteer of importeer eerst een model.
+
+Server & Updates
+Server & Updates
+
+Server Logs
+Serverlogboeken
+
+Source Agent:
+Bron-agent:
+
+Start
+Starten
+
+Start on system boot
+Starten met Windows
+
+Starting {0}...
+{0} starten...
+
+Starting...
+Starten...
+
+Status
+Status
+
+Stop
+Stoppen
+
+Stopped
+Gestopt
+
+Stopping model server and releasing VRAM...
+Modelserver stoppen en VRAM vrijgeven...
+
+Stopping...
+Stoppen...
+
+System Default
+Systeemstandaard
+
+Tools
+Extra
+
+Type
+Type
+
+Update check failed: {0}
+Updatecontrole mislukt: {0}
+
+VRAM Safety Buffer (MB):
+VRAM-veiligheidsmarge (MB):
+
+Video / Image / Custom Server Settings
+Video- / Afbeeldings- / Aangepaste server
+
+View Server Logs...
+Serverlogboeken bekijken...
+
+Vision Projector (mmproj):
+Visieprojector (mmproj):
+
+Web UI URL:
+Web-UI-URL:
+
+Working Directory:
+Werkmap:
+
+You're on the latest version!
+Je gebruikt al de nieuwste versie!
+
+llama-server.exe Path:
+Pad naar llama-server.exe:
+
+llama.cpp (GGUF) Settings
+llama.cpp (GGUF)-instellingen
+
+nvidia-smi did not detect an NVIDIA GPU.
+nvidia-smi heeft geen NVIDIA-GPU gedetecteerd.
+
+{0} will restart now
+{0} wordt nu opnieuw opgestart
+
+Flash Attention
+Flash Attention
+
+KV Cache:
+KV-cache:
+
+KV Cache K:
+KV-cache K:
+
+KV Cache V:
+KV-cache V:
+
+Copy MCP Server Configuration
+MCP-serverconfiguratie kopiëren
+
+Copies a ModelDock-Tools entry to paste into your mcp_config.json file.
+Kopieert een ModelDock-Tools-invoer om in je mcp_config.json te plakken.
+
+{0} MCP configuration copied to clipboard. Paste it into your mcp_config.json file.
+{0} MCP-configuratie naar het klembord gekopieerd. Plak deze in je mcp_config.json.
+
+Could not copy to clipboard: {0}
+Kon niet naar het klembord kopiëren: {0}
+
+Context {0}% full
+Context {0}% vol
+
+2. Choose context size, Flash Attention, and KV Cache (q8_0 or q4_0 saves VRAM; enable Low-VRAM Mode when other apps use GPU memory).
+2. Kies contextgrootte, Flash Attention en KV-cache (q8_0 of q4_0 bespaart VRAM; schakel Lage-VRAM-modus in wanneer andere apps GPU-geheugen gebruiken).
+
+7. Open Tools -> Preferences and click Copy MCP Server Configuration to connect ModelDock-Tools to an AI assistant.
+7. Open Hulpmiddelen -> Voorkeuren en klik op MCP-serverconfiguratie kopiëren om ModelDock-Tools met een AI-assistent te verbinden.

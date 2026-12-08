@@ -1,0 +1,430 @@
+# Türkçe (Turkish) translation of ModelDock.
+
+1. Select a model from the list (use Models -> Import Model to add other GGUFs or video/image model servers).
+1. Listeden bir model seçin (başka GGUF'ler veya video/görüntü sunucuları eklemek için Modeller -> Model İçe Aktar'ı kullanın).
+
+2. Choose a context size (32K or 64K for Full-GPU; enable Low-VRAM Mode when other apps use GPU memory).
+2. Bir bağlam boyutu seçin (Tam GPU için 32K veya 64K; diğer uygulamalar GPU belleği kullanıyorsa Düşük VRAM Modunu açın).
+
+3. Check the bottom-left status circle: Green = ready/running, Red = insufficient VRAM, Yellow = context nearly full.
+3. Sol alttaki durum dairesini kontrol edin: Yeşil = hazır/çalışıyor, Kırmızı = yetersiz VRAM, Sarı = bağlam neredeyse dolu.
+
+4. Check 'Also open the GUI in my web browser' to launch your preferred Web UI automatically.
+4. Tercih ettiğiniz Web arayüzünü otomatik açmak için 'Arayüzü web tarayıcımda da aç' seçeneğini işaretleyin.
+
+5. Click Start. Closing ModelDock leaves the model running; reopening it shows Stop for the active server.
+5. Başlat'a tıklayın. ModelDock'u kapatmak modeli durdurmaz; yeniden açıldığında aktif sunucu için Durdur görünür.
+
+6. Use Tools -> Import from Agent to sync skills, rules, MCP configs, and memories from other AI agents.
+6. Diğer yapay zeka ajanlarından becerileri, kuralları, MCP ayarlarını ve belleği eşitlemek için Araçlar -> Ajandan İçe Aktar'ı kullanın.
+
+About {0}
+{0} Hakkında
+
+Added {0} newly discovered GGUF models.
+Yeni bulunan {0} GGUF modeli eklendi.
+
+Also open the GUI in my web browser
+Arayüzü web tarayıcımda da aç
+
+Browse...
+Gözat...
+
+Built with Python, native Win32 dialogs, Pillow, and PyInstaller.
+Python, yerel Win32 iletişim kutuları, Pillow ve PyInstaller ile geliştirildi.
+
+Cancel
+İptal
+
+Check for updates
+Güncellemeleri denetle
+
+Check for updates on startup
+Başlangıçta güncellemeleri denetle
+
+Checking GPU VRAM...
+GPU VRAM kontrol ediliyor...
+
+Checking GitHub releases...
+GitHub sürümleri kontrol ediliyor...
+
+Close
+Kapat
+
+Context Size:
+Bağlam Boyutu:
+
+Could not apply update: {0}
+Güncelleme uygulanamadı: {0}
+
+Could not update startup registry: {0}
+Başlangıç kaydı güncellenemedi: {0}
+
+Current version: v{0}
+Mevcut sürüm: v{0}
+
+Custom CLI Flags:
+Özel CLI Bayrakları:
+
+Default Context
+Varsayılan Bağlam
+
+Default Context:
+Varsayılan Bağlam:
+
+Default Host:
+Varsayılan Ana Bilgisayar:
+
+Default Port:
+Varsayılan Port:
+
+Enable MTP Speculative Drafter
+MTP Spekülatif Taslakçıyı Etkinleştir
+
+Enable Vision Projector
+Görüntü Projektörünü Etkinleştir
+
+Est. VRAM
+Tahm. VRAM
+
+Est. VRAM (MB, 0=auto):
+Tahm. VRAM (MB, 0=oto):
+
+Exit
+Çıkış
+
+File...
+Dosya...
+
+Folder...
+Klasör...
+
+Found {0} items. Click Import to apply them to your local AI setup.
+{0} öğe bulundu. Uygulamak için İçe Aktar'a tıklayın.
+
+GPU / VRAM Usage
+GPU / VRAM Kullanımı
+
+GPU / VRAM Usage...
+GPU / VRAM Kullanımı...
+
+GPU Layers:
+GPU Katmanları:
+
+GPU unavailable
+GPU kullanılamıyor
+
+General
+Genel
+
+GitHub Repo (owner/repo):
+GitHub Deposu (sahip/depo):
+
+GitHub Token (private repo):
+GitHub Belirteci (özel depo):
+
+Health Check URL:
+Durum Kontrol URL'si:
+
+Help
+Yardım
+
+Import
+İçe Aktar
+
+Import Model
+Model İçe Aktar
+
+Import Model...
+Model İçe Aktar...
+
+Import from Agent
+Ajandan İçe Aktar
+
+Import from Agent...
+Ajandan İçe Aktar...
+
+Imported {0} skills, {1} rules, {2} MCP configs, and {3} memory folders into {4}.
+{0} beceri, {1} kural, {2} MCP ayarı ve {3} bellek klasörü {4} konumuna aktarıldı.
+
+Installed Local Models
+Yüklü Yerel Modeller
+
+Insufficient VRAM
+Yetersiz VRAM
+
+Item
+Öğe
+
+Language:
+Dil:
+
+Launch Command:
+Başlatma Komutu:
+
+Localization system modeled on RustCleanup (12 languages).
+RustCleanup temel alınarak tasarlanan dil sistemi (12 dil).
+
+Location / Details
+Konum / Ayrıntılar
+
+Low-VRAM / Coexist Mode (partial CPU offload)
+Düşük VRAM / Birlikte Çalışma Modu (kısmi CPU aktarımı)
+
+Low-VRAM Layers:
+Düşük VRAM Katmanları:
+
+MTP Drafter (optional):
+MTP Taslakçı (isteğe bağlı):
+
+Model
+Model
+
+Model File / Folder:
+Model Dosyası / Klasörü:
+
+Model Name:
+Model Adı:
+
+Model Settings
+Model Ayarları
+
+Model Settings...
+Model Ayarları...
+
+Model Type:
+Model Türü:
+
+Model Web UI URL:
+Model Web UI URL'si:
+
+Models
+Modeller
+
+N/A
+Yok
+
+Native Win32 launcher and manager for local AI models (llama.cpp GGUF, video, image, and custom local servers).
+Yerel yapay zeka modelleri için yerel Win32 başlatıcısı (llama.cpp GGUF, video, görüntü ve özel sunucular).
+
+No model selected
+Model seçilmedi
+
+No new GGUF models were found.
+Yeni GGUF modeli bulunamadı.
+
+No server log files found yet.
+Henüz sunucu günlük dosyası bulunamadı.
+
+No skills, rules, MCP configs, or memories found for this agent.
+Bu ajan için beceri, kural, MCP ayarı veya bellek bulunamadı.
+
+Numeric fields (layers, port, VRAM) must be whole numbers.
+Sayısal alanlar (katman, port, VRAM) tam sayı olmalıdır.
+
+OK
+Tamam
+
+Open Web UI
+Web Arayüzünü Aç
+
+Optional if already logged into GitHub CLI (gh auth login).
+GitHub CLI (gh auth login) ile zaten giriş yaptıysanız isteğe bağlıdır.
+
+Please enter a model name.
+Lütfen bir model adı girin.
+
+Please select a GGUF model file.
+Lütfen bir GGUF model dosyası seçin.
+
+Please specify a launch command for this model server.
+Lütfen bu model sunucusu için bir başlatma komutu belirtin.
+
+Port and VRAM safety buffer must be whole numbers.
+Port ve VRAM güvenlik tamponu tam sayı olmalıdır.
+
+Port:
+Port:
+
+Preferences
+Tercihler
+
+Preferences...
+Tercihler...
+
+Preferred GUI:
+Tercih Edilen GUI:
+
+Quick-Start Guide
+Hızlı Başlangıç Kılavuzu
+
+Ready to start
+Başlatmaya hazır
+
+Refresh
+Yenile
+
+Remove Selected Model
+Seçili Modeli Kaldır
+
+Remove {0} from the list? (Model files on disk are kept.)
+{0} listeden kaldırılsın mı? (Diskteki model dosyaları silinmez.)
+
+Repository: {0}
+Depo: {0}
+
+Restart Server
+Sunucuyu Yeniden Başlat
+
+Running
+Çalışıyor
+
+Save
+Kaydet
+
+Scan
+Tara
+
+Scan Installed Models
+Yüklü Modelleri Tara
+
+Select GGUF File
+GGUF Dosyası Seç
+
+Select Local Model Directory
+Yerel Model Klasörü Seç
+
+Select Local Model File
+Yerel Model Dosyası Seç
+
+Select Preferred Web GUI Launcher or Executable
+Tercih Edilen Web GUI Başlatıcısını Seç
+
+Select Working Directory
+Çalışma Dizinini Seç
+
+Select a model to edit its settings.
+Ayarlarını düzenlemek için bir model seçin.
+
+Select an agent and click Scan to discover skills, rules, MCP configs, and memories.
+Becerileri, kuralları, MCP ayarlarını ve belleği bulmak için bir ajan seçip Tara'ya tıklayın.
+
+Select llama-server.exe
+llama-server.exe Seç
+
+Select or import a model first.
+Önce bir model seçin veya içe aktarın.
+
+Server & Updates
+Sunucu ve Güncellemeler
+
+Server Logs
+Sunucu Günlükleri
+
+Source Agent:
+Kaynak Ajan:
+
+Start
+Başlat
+
+Start on system boot
+Sistem açılışında başlat
+
+Starting {0}...
+{0} başlatılıyor...
+
+Starting...
+Başlatılıyor...
+
+Status
+Durum
+
+Stop
+Durdur
+
+Stopped
+Durduruldu
+
+Stopping model server and releasing VRAM...
+Model sunucusu durduruluyor ve VRAM serbest bırakılıyor...
+
+Stopping...
+Durduruluyor...
+
+System Default
+Sistem Varsayılanı
+
+Tools
+Araçlar
+
+Type
+Tür
+
+Update check failed: {0}
+Güncelleme denetimi başarısız: {0}
+
+VRAM Safety Buffer (MB):
+VRAM Güvenlik Tamponu (MB):
+
+Video / Image / Custom Server Settings
+Video / Görüntü / Özel Sunucu Ayarları
+
+View Server Logs...
+Sunucu Günlüklerini Görüntüle...
+
+Vision Projector (mmproj):
+Görüntü Projektörü (mmproj):
+
+Web UI URL:
+Web Arayüzü URL'si:
+
+Working Directory:
+Çalışma Dizini:
+
+You're on the latest version!
+En güncel sürümü kullanıyorsunuz!
+
+llama-server.exe Path:
+llama-server.exe Yolu:
+
+llama.cpp (GGUF) Settings
+llama.cpp (GGUF) Ayarları
+
+nvidia-smi did not detect an NVIDIA GPU.
+nvidia-smi bir NVIDIA GPU algılamadı.
+
+{0} will restart now
+{0} şimdi yeniden başlatılacak
+
+Flash Attention
+Flash Attention
+
+KV Cache:
+KV Önbelleği:
+
+KV Cache K:
+KV Önbelleği K:
+
+KV Cache V:
+KV Önbelleği V:
+
+Copy MCP Server Configuration
+MCP Sunucu Yapılandırmasını Kopyala
+
+Copies a ModelDock-Tools entry to paste into your mcp_config.json file.
+mcp_config.json dosyanıza yapıştırmak için ModelDock-Tools girdisini kopyalar.
+
+{0} MCP configuration copied to clipboard. Paste it into your mcp_config.json file.
+{0} MCP yapılandırması panoya kopyalandı. mcp_config.json dosyanıza yapıştırın.
+
+Could not copy to clipboard: {0}
+Panoya kopyalanamadı: {0}
+
+Context {0}% full
+Bağlam %{0} dolu
+
+2. Choose context size, Flash Attention, and KV Cache (q8_0 or q4_0 saves VRAM; enable Low-VRAM Mode when other apps use GPU memory).
+2. Bağlam boyutunu, Flash Attention ve KV Önbelleğini seçin (q8_0 veya q4_0 VRAM tasarrufu sağlar; diğer uygulamalar GPU belleği kullanırken Düşük VRAM Modunu açın).
+
+7. Open Tools -> Preferences and click Copy MCP Server Configuration to connect ModelDock-Tools to an AI assistant.
+7. Araçlar -> Tercihler menüsünü açın ve ModelDock-Tools'u bir yapay zeka asistanına bağlamak için MCP Sunucu Yapılandırmasını Kopyala'ya tıklayın.

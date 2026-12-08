@@ -1,0 +1,23 @@
+"""Entrypoint for ModelDock native Win32 local AI manager and headless MCP server."""
+
+import sys
+
+
+def main() -> None:
+    if "--mcp" in sys.argv[1:]:
+        from modeldock.mcp_server import run_stdio_server
+
+        run_stdio_server()
+        return
+
+    from modeldock.win32 import enable_dpi_awareness, set_app_user_model_id
+    from modeldock.ui.main_window import MainWindow
+
+    enable_dpi_awareness()
+    set_app_user_model_id()
+    app = MainWindow()
+    app.mainloop()
+
+
+if __name__ == "__main__":
+    main()
