@@ -428,3 +428,225 @@ Bağlam %{0} dolu
 
 7. Open Tools -> Preferences and click Copy MCP Server Configuration to connect ModelDock-Tools to an AI assistant.
 7. Araçlar -> Tercihler menüsünü açın ve ModelDock-Tools'u bir yapay zeka asistanına bağlamak için MCP Sunucu Yapılandırmasını Kopyala'ya tıklayın.
+
+API Alias (optional):
+API Takma Adı (isteğe bağlı):
+
+About
+Hakkında
+
+Access
+Erişim
+
+Access Token:
+Erişim Jetonu:
+
+Any
+Tümü
+
+Cancel Download
+İndirmeyi İptal Et
+
+Check for Updates
+Güncellemeleri Denetle
+
+Close button (X) minimizes to system tray
+Kapat düğmesi (X) sistem tepsisine küçültür
+
+Detected GPU: {0} ({1} GB free / {2} GB total)
+Algılanan GPU: {0} ({1} GB boş / {2} GB toplam)
+
+Disk Speed
+Disk Hızı
+
+Download & Install
+İndir ve Kur
+
+Download Models Online
+Çevrimiçi Model İndir
+
+Download Models Online...
+Çevrimiçi Model İndir...
+
+Downloads
+İndirmeler
+
+ETA
+Kalan
+
+Enter a Hugging Face Read Access Token to download gated models.
+Kısıtlı modelleri indirmek için bir Hugging Face Okuma Erişim Jetonu girin.
+
+Failed to connect to Hugging Face. Make sure you are connected to the internet and try again later.
+Hugging Face'e bağlanılamadı. İnternete bağlı olduğunuzdan emin olun ve daha sonra tekrar deneyin.
+
+File
+Dosya
+
+Fits Free VRAM
+Boş VRAM'e Sığar
+
+Fits GPU
+GPU'ya Sığar
+
+Fits GPU ({0} GB)
+GPU'ya Sığar ({0} GB)
+
+GGUF File
+GGUF Dosyası
+
+GPU Fit
+GPU Uyumu
+
+Gated
+Kısıtlı
+
+Gated (token required)
+Kısıtlı (jeton gerekli)
+
+HF Token Set
+HF Jetonu Ayarlı
+
+HF: {0}
+HF: {0}
+
+Hugging Face Model Hub
+Hugging Face Model Merkezi
+
+Include vision projector (mmproj)
+Görüş projektörünü (mmproj) dahil et
+
+Installed model: {0}
+Model kuruldu: {0}
+
+Loading files for {0}...
+{0} için dosyalar yükleniyor...
+
+Max VRAM:
+Maks. VRAM:
+
+Model Details & Quantizations
+Model Ayrıntıları ve Kuantizasyonlar
+
+ModelDock is still running in the system tray. Click its icon to open it, or right-click it and choose Exit to quit.
+ModelDock sistem tepsisinde çalışmaya devam ediyor. Açmak için simgeye tıklayın veya sağ tıklayıp Çıkış'ı seçin.
+
+Models Download Folder:
+Model İndirme Klasörü:
+
+Needs Low-VRAM
+Düşük VRAM Gerekli
+
+Net Speed
+Ağ Hızı
+
+No NVIDIA GPU detected
+NVIDIA GPU algılanmadı
+
+Online Models (GGUF)
+Çevrimiçi Modeller (GGUF)
+
+Open
+Açık
+
+Open Hugging Face Tokens Page
+Hugging Face Jeton Sayfasını Aç
+
+Open ModelDock
+ModelDock'u Aç
+
+Open WebUI
+WebUI'yi Aç
+
+Params
+Parametreler
+
+Params:
+Parametreler:
+
+Pause
+Duraklat
+
+Please enter a Hugging Face access token.
+Lütfen bir Hugging Face erişim jetonu girin.
+
+Progress
+İlerleme
+
+Quant
+Kuant
+
+Ready
+Hazır
+
+Repository
+Depo
+
+Resume
+Sürdür
+
+Retry
+Yeniden Dene
+
+Save to:
+Kaydet:
+
+Search
+Ara
+
+Search error: {0}
+Arama hatası: {0}
+
+Search:
+Ara:
+
+Searching Hugging Face...
+Hugging Face'te aranıyor...
+
+Select Models Download Directory
+Model İndirme Klasörünü Seçin
+
+Select a model on the left to inspect its GGUF files and VRAM fit.
+GGUF dosyalarını ve VRAM uyumunu incelemek için soldan bir model seçin.
+
+Showing {0} GGUF repositories
+{0} GGUF deposu gösteriliyor
+
+Sign In
+Oturum Aç
+
+Sign Out
+Oturumu Kapat
+
+Sign in to Hugging Face
+Hugging Face'te Oturum Aç
+
+Signed in as {0}
+{0} olarak oturum açıldı
+
+Signed in to Hugging Face as {0}.
+Hugging Face'e {0} olarak giriş yapıldı.
+
+Size
+Boyut
+
+Start Server
+Sunucuyu Başlat
+
+Start minimized to system tray
+Sistem tepsisine küçültülmüş başlat
+
+Started download: {0}
+İndirme başlatıldı: {0}
+
+Stop Server
+Sunucuyu Durdur
+
+Tag:
+Etiket:
+
+Verifying token with Hugging Face...
+Jeton Hugging Face ile doğrulanıyor...
+
+View on HF
+HF'de Görüntüle

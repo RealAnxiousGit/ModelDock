@@ -1,11 +1,15 @@
-"""Behavioral tests for ModelDock core modules, MCP tools, and i18n coverage."""
+"""Behavioral tests for ModelDock core modules, Win32 tray, resumable downloader, MCP tools, and i18n."""
 
 from __future__ import annotations
 
 import ast
+import hashlib
 import json
 import tempfile
+import threading
+import time
 import unittest
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from modeldock import i18n
@@ -18,8 +22,11 @@ from modeldock.config import (
     load_config,
     save_config,
 )
+from modeldock.downloader import DownloadManager
+from modeldock.hf_api import OfflineError, parse_param_billions, search_gguf_models
 from modeldock.mcp_server import MCP_SERVER_NAME, build_mcp_config_dict, build_mcp_config_json, handle_rpc_request
 from modeldock.runner import build_llama_args
+from modeldock.tray import CMD_EXIT, CMD_OPEN, build_tray_hmenu, destroy_hmenu, inspect_hmenu_items
 from modeldock.ui.motion import _ease_out_cubic
 from modeldock.updater import is_newer_version, parse_semver
 from modeldock.vram import (
@@ -48,6 +55,9 @@ class TestModelDockCore(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             cfg_path = Path(tmp) / "config.json"
             cfg = AppConfig()
+            cfg.settings.start_minimized = True
+            cfg.settings.minimize_to_tray = True
+            cfg.settings.hf_username = "tester"
             cfg.models = [
                 ModelEntry(id="sample-llm", name="Sample 12B Q4", kind="llama-cpp", path="C:\\models\\sample-12b.gguf"),
                 ModelEntry(
@@ -63,6 +73,8 @@ class TestModelDockCore(unittest.TestCase):
             save_config(cfg, cfg_path)
             reloaded = load_config(cfg_path)
             self.assertEqual(len(reloaded.models), 2)
+            self.assertTrue(reloaded.settings.start_minimized)
+            self.assertEqual(reloaded.settings.hf_username, "tester")
             self.assertEqual(reloaded.models[1].kind, "video-gen")
             self.assertEqual(reloaded.models[1].port, 8188)
 
@@ -82,6 +94,134 @@ class TestModelDockCore(unittest.TestCase):
             self.assertTrue(entry.mtp_draft_path.endswith("mtp-draft.gguf"))
             self.assertTrue(entry.use_vision)
             self.assertTrue(entry.use_mtp)
+
+    def test_tray_hmenu_items_and_dividers(self) -> None:
+        i18n.set_language("en")
+        hmenu_stopped = build_tray_hmenu(is_running=False)
+        try:
+            items = inspect_hmenu_items(hmenu_stopped)
+        finally:
+            destroy_hmenu(hmenu_stopped)
+
+        labels = [lbl if not sep else "---" for lbl, sep, _cid in items]
+        self.assertEqual(
+            labels,
+            [
+                "Open ModelDock",
+                "---",
+                "Start Server",
+                "Open WebUI",
+                "Download Models Online...",
+                "---",
+                "Check for Updates",
+                "Preferences",
+                "About",
+                "Exit",
+            ],
+        )
+        self.assertEqual(items[0][2], CMD_OPEN)
+        self.assertEqual(items[-1][2], CMD_EXIT)
+
+        hmenu_running = build_tray_hmenu(is_running=True)
+        try:
+            running_items = inspect_hmenu_items(hmenu_running)
+        finally:
+            destroy_hmenu(hmenu_running)
+        self.assertEqual(running_items[2][0], "Stop Server")
+
+    def test_hf_param_parsing_and_offline_error(self) -> None:
+        self.assertEqual(parse_param_billions("unsloth/Sample-12B-GGUF"), 12.0)
+        self.assertEqual(parse_param_billions("org/Model-3.8B-Instruct-GGUF"), 3.8)
+        self.assertIsNone(parse_param_billions("org/embedding-model"))
+
+        # Unreachable local port / closed endpoint raises OfflineError deterministically.
+        from modeldock import hf_api
+
+        orig_base = hf_api.HF_BASE
+        hf_api.HF_BASE = "http://127.0.0.1:9"
+        try:
+            with self.assertRaises(OfflineError):
+                search_gguf_models("qwen", limit=5)
+        finally:
+            hf_api.HF_BASE = orig_base
+
+    def test_downloader_resumable_range_and_persistence(self) -> None:
+        payload = (b"MODELDOCK_RANGE_TEST_CHUNK_" * 80000)  # ~2.16 MB
+        expected_hash = hashlib.sha256(payload).hexdigest()
+
+        class RangeHandler(BaseHTTPRequestHandler):
+            def do_GET(self) -> None:
+                rng = self.headers.get("Range")
+                start = 0
+                if rng and rng.startswith("bytes="):
+                    start = int(rng.split("=", 1)[1].split("-", 1)[0] or 0)
+                chunk = payload[start:]
+                if start > 0:
+                    self.send_response(206)
+                    self.send_header("Content-Range", f"bytes {start}-{len(payload)-1}/{len(payload)}")
+                else:
+                    self.send_response(200)
+                self.send_header("Content-Length", str(len(chunk)))
+                self.end_headers()
+                pos = 0
+                step = 65536
+                while pos < len(chunk):
+                    try:
+                        self.wfile.write(chunk[pos : pos + step])
+                        self.wfile.flush()
+                    except OSError:
+                        return
+                    pos += step
+                    time.sleep(0.015)
+
+            def log_message(self, format: str, *args) -> None:
+                return
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), RangeHandler)
+        srv_thread = threading.Thread(target=server.serve_forever, daemon=True)
+        srv_thread.start()
+        url = f"http://127.0.0.1:{server.server_port}/test-model.gguf"
+
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                tmp_path = Path(tmp)
+                state_path = tmp_path / "downloads.json"
+                dest = tmp_path / "test-model.gguf"
+                done_evt = threading.Event()
+
+                mgr = DownloadManager(state_file=state_path)
+                task = mgr.start_download(
+                    repo_id="local/test",
+                    filename="test-model.gguf",
+                    url=url,
+                    dest_path=dest,
+                    total_bytes=len(payload),
+                )
+                time.sleep(0.09)
+                mgr.pause(task.task_id)
+                deadline = time.monotonic() + 3.0
+                while time.monotonic() < deadline:
+                    cur = mgr.get_task(task.task_id)
+                    if cur and cur.status == "paused":
+                        break
+                    time.sleep(0.02)
+
+                part = Path(str(dest) + ".part")
+                self.assertTrue(part.is_file())
+                paused_bytes = part.stat().st_size
+                self.assertGreater(paused_bytes, 0)
+                self.assertLess(paused_bytes, len(payload))
+
+                # Recreate DownloadManager from disk state to verify cross-restart persistence.
+                mgr2 = DownloadManager(state_file=state_path, on_complete=lambda _t: done_evt.set())
+                mgr2.resume(task.task_id)
+                self.assertTrue(done_evt.wait(timeout=10.0), "Resumed download did not finish in time")
+                self.assertTrue(dest.is_file())
+                self.assertFalse(part.is_file())
+                self.assertEqual(hashlib.sha256(dest.read_bytes()).hexdigest(), expected_hash)
+        finally:
+            server.shutdown()
+            server.server_close()
 
     def test_vram_status_green_red_yellow(self) -> None:
         model = ModelEntry(id="m", name="Sample 12B", kind="llama-cpp", estimated_vram_mb=8500)
@@ -141,7 +281,6 @@ class TestModelDockCore(unittest.TestCase):
         self.assertEqual(args_on[args_on.index("-ctk") + 1], "q4_0")
         self.assertEqual(args_on[args_on.index("-ctv") + 1], "q4_0")
 
-        # When Flash Attention is off, quantized KV must fall back to f16 to prevent llama-server failure.
         args_off = build_llama_args(m_no_fa, settings, 32768, False)
         self.assertEqual(args_off[args_off.index("-fa") + 1], "off")
         self.assertEqual(args_off[args_off.index("-ctk") + 1], "f16")

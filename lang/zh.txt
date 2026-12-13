@@ -428,3 +428,225 @@ Context {0}% full
 
 7. Open Tools -> Preferences and click Copy MCP Server Configuration to connect ModelDock-Tools to an AI assistant.
 7. 打开 工具 -> 偏好设置 并点击 复制 MCP 服务器配置，即可将 ModelDock-Tools 连接到 AI 助手。
+
+API Alias (optional):
+API 别名（可选）:
+
+About
+关于
+
+Access
+访问
+
+Access Token:
+访问令牌:
+
+Any
+不限
+
+Cancel Download
+取消下载
+
+Check for Updates
+检查更新
+
+Close button (X) minimizes to system tray
+关闭按钮 (X) 最小化到系统托盘
+
+Detected GPU: {0} ({1} GB free / {2} GB total)
+检测到 GPU: {0} (可用 {1} GB / 共 {2} GB)
+
+Disk Speed
+磁盘速度
+
+Download & Install
+下载并安装
+
+Download Models Online
+在线下载模型
+
+Download Models Online...
+在线下载模型...
+
+Downloads
+下载
+
+ETA
+预计剩余
+
+Enter a Hugging Face Read Access Token to download gated models.
+输入 Hugging Face 读取访问令牌以下载受限模型。
+
+Failed to connect to Hugging Face. Make sure you are connected to the internet and try again later.
+无法连接到 Hugging Face。请确保已连接互联网并稍后再试。
+
+File
+文件
+
+Fits Free VRAM
+适合当前可用显存
+
+Fits GPU
+适合该 GPU
+
+Fits GPU ({0} GB)
+适合 GPU ({0} GB)
+
+GGUF File
+GGUF 文件
+
+GPU Fit
+显存匹配
+
+Gated
+受限
+
+Gated (token required)
+受限（需要令牌）
+
+HF Token Set
+已设置 HF 令牌
+
+HF: {0}
+HF: {0}
+
+Hugging Face Model Hub
+Hugging Face 模型中心
+
+Include vision projector (mmproj)
+包含视觉投影器 (mmproj)
+
+Installed model: {0}
+已安装模型: {0}
+
+Loading files for {0}...
+正在加载 {0} 的文件列表...
+
+Max VRAM:
+最大显存:
+
+Model Details & Quantizations
+模型详情与量化版本
+
+ModelDock is still running in the system tray. Click its icon to open it, or right-click it and choose Exit to quit.
+ModelDock 仍在系统托盘中运行。点击图标可重新打开，或右键选择“退出”来关闭程序。
+
+Models Download Folder:
+模型下载目录:
+
+Needs Low-VRAM
+需要低显存模式
+
+Net Speed
+网络速度
+
+No NVIDIA GPU detected
+未检测到 NVIDIA GPU
+
+Online Models (GGUF)
+在线模型 (GGUF)
+
+Open
+公开
+
+Open Hugging Face Tokens Page
+打开 Hugging Face 令牌页面
+
+Open ModelDock
+打开 ModelDock
+
+Open WebUI
+打开 WebUI
+
+Params
+参数量
+
+Params:
+参数:
+
+Pause
+暂停
+
+Please enter a Hugging Face access token.
+请输入 Hugging Face 访问令牌。
+
+Progress
+进度
+
+Quant
+量化
+
+Ready
+就绪
+
+Repository
+仓库
+
+Resume
+继续
+
+Retry
+重试
+
+Save to:
+保存位置:
+
+Search
+搜索
+
+Search error: {0}
+搜索出错: {0}
+
+Search:
+搜索:
+
+Searching Hugging Face...
+正在搜索 Hugging Face...
+
+Select Models Download Directory
+选择模型下载目录
+
+Select a model on the left to inspect its GGUF files and VRAM fit.
+在左侧选择一个模型以查看其 GGUF 文件和显存适配情况。
+
+Showing {0} GGUF repositories
+显示 {0} 个 GGUF 仓库
+
+Sign In
+登录
+
+Sign Out
+退出登录
+
+Sign in to Hugging Face
+登录 Hugging Face
+
+Signed in as {0}
+已登录为 {0}
+
+Signed in to Hugging Face as {0}.
+已成功以 {0} 身份登录 Hugging Face。
+
+Size
+大小
+
+Start Server
+启动服务
+
+Start minimized to system tray
+启动时最小化到系统托盘
+
+Started download: {0}
+已开始下载: {0}
+
+Stop Server
+停止服务
+
+Tag:
+标签:
+
+Verifying token with Hugging Face...
+正在向 Hugging Face 验证令牌...
+
+View on HF
+在 HF 上查看

@@ -10,6 +10,11 @@ def main() -> None:
         run_stdio_server()
         return
 
+    from modeldock.tray import wake_existing_instance
+
+    if wake_existing_instance():
+        return
+
     from modeldock.win32 import enable_dpi_awareness, set_app_user_model_id
     from modeldock.ui.main_window import MainWindow
 

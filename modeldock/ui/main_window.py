@@ -17,6 +17,7 @@ from ..config import (
     save_config,
     scan_additional_gguf_models,
 )
+from ..downloader import DownloadManager
 from ..i18n import from_code, set_language, system_default, tr, trf
 from ..runner import (
     RunningState,
@@ -25,6 +26,7 @@ from ..runner import (
     start_model_server,
     stop_model_server,
 )
+from ..tray import NativeTrayIcon
 from ..updater import check_for_updates
 from ..vram import (
     compute_status_indicator,
@@ -57,6 +59,7 @@ from .motion import (
     fade_in_window,
     fade_out_and_destroy,
 )
+from .model_hub import ModelHubDialog
 
 
 class MainWindow(tk.Tk):
@@ -72,6 +75,11 @@ class MainWindow(tk.Tk):
         self._poll_job: str | None = None
         self._context_popup: FadePopupMenu | None = None
         self.menubar_frame: FadeMenuBar | None = None
+        self._downloader = DownloadManager()
+        self._tray: NativeTrayIcon | None = None
+        self._in_tray = False
+        self._tray_hint_shown = False
+        self._quitting = False
 
         style = ttk.Style(self)
         if "vista" in style.theme_names():
@@ -111,13 +119,20 @@ class MainWindow(tk.Tk):
         self.bind("<Alt-h>", lambda _e: self.menubar_frame.open_menu(2) if self.menubar_frame else None)
         self.bind("<Escape>", self._close_popups)
 
+        self._tray = NativeTrayIcon(ico, self._on_tray_command, lambda: self._running.running)
+        tray_ok = self._tray.start()
+
         apply_win11_chrome(self)
-        try:
-            self.attributes("-alpha", 0.0)
-        except Exception:
-            pass
-        self.deiconify()
-        fade_in_window(self, duration_ms=175)
+        if self.cfg.settings.start_minimized and tray_ok:
+            self._in_tray = True
+            self._tray_hint_shown = True
+        else:
+            try:
+                self.attributes("-alpha", 0.0)
+            except Exception:
+                pass
+            self.deiconify()
+            fade_in_window(self, duration_ms=175)
 
         if self.cfg.settings.check_updates_on_startup:
             self.after(2000, self._startup_update_check)
@@ -167,11 +182,12 @@ class MainWindow(tk.Tk):
             lambda: [
                 MenuItem(tr("Import Model..."), self._open_import_model),
                 MenuItem(tr("Model Settings..."), self._open_model_settings, enabled=self._selected_model() is not None),
+                MenuItem(tr("Download Models Online..."), self._open_model_hub),
                 MenuItem(tr("Scan Installed Models"), self._scan_models),
                 MenuItem(separator=True),
                 MenuItem(tr("Remove Selected Model"), self._remove_selected_model, enabled=self._selected_model() is not None),
                 MenuItem(separator=True),
-                MenuItem(tr("Exit"), self._on_close),
+                MenuItem(tr("Exit"), self._exit_app),
             ],
         )
         bar.add_menu(
@@ -586,6 +602,18 @@ class MainWindow(tk.Tk):
 
         ModelEditorDialog(self, self.cfg.settings.default_port, existing=None, on_save=on_save)
 
+    def _open_model_hub(self) -> None:
+        def on_installed(entry: ModelEntry) -> None:
+            self.cfg.settings.last_selected_model_id = entry.id
+            save_config(self.cfg)
+            self._populate_models()
+            self._sync_controls_from_model()
+            self._refresh_status_async()
+            if self._tray and self._tray.active:
+                self._tray.notify(APP_NAME, trf("Installed model: {0}", entry.name))
+
+        ModelHubDialog(self, self.cfg, self._downloader, on_model_installed=on_installed)
+
     def _open_model_settings(self) -> None:
         model = self._selected_model()
         if not model:
@@ -699,7 +727,62 @@ class MainWindow(tk.Tk):
 
         threading.Thread(target=worker, daemon=True).start()
 
+    def _on_tray_command(self, cmd: str) -> None:
+        self.after(0, lambda: self._handle_tray_command(cmd))
+
+    def _handle_tray_command(self, cmd: str) -> None:
+        if cmd == "open":
+            self._show_from_tray()
+        elif cmd == "toggle_server":
+            self._toggle_start_stop()
+        elif cmd == "open_webui":
+            self._open_web_ui()
+        elif cmd == "download_models":
+            self._show_from_tray()
+            self._open_model_hub()
+        elif cmd == "check_updates":
+            self._manual_update_check()
+        elif cmd == "preferences":
+            self._show_from_tray()
+            self._open_preferences()
+        elif cmd == "about":
+            self._show_from_tray()
+            self._open_about()
+        elif cmd == "exit":
+            self._exit_app()
+
+    def _show_from_tray(self) -> None:
+        self._in_tray = False
+        try:
+            self.attributes("-alpha", 0.0)
+        except Exception:
+            pass
+        self.deiconify()
+        self.lift()
+        self.focus_force()
+        apply_win11_chrome(self)
+        fade_in_window(self, duration_ms=145)
+
     def _on_close(self) -> None:
+        if not self._quitting and self.cfg.settings.minimize_to_tray and self._tray and self._tray.active:
+            self._close_popups()
+            self._in_tray = True
+            self.withdraw()
+            if not self._tray_hint_shown:
+                self._tray_hint_shown = True
+                self._tray.notify(
+                    APP_NAME,
+                    tr("ModelDock is still running in the system tray. Click its icon to open it, or right-click it and choose Exit to quit."),
+                )
+            try:
+                save_config(self.cfg)
+            except OSError:
+                pass
+            return
+        self._exit_app()
+
+    def _exit_app(self) -> None:
+        self._quitting = True
         self._close_popups()
         if self._poll_job is not None:
             try:
@@ -707,6 +790,10 @@ class MainWindow(tk.Tk):
             except Exception:
                 pass
             self._poll_job = None
+        self._downloader.pause_all()
+        if self._tray is not None:
+            self._tray.remove()
+            self._tray = None
         try:
             save_config(self.cfg)
         except OSError:

@@ -5,20 +5,23 @@
 <h1 align="center">ModelDock</h1>
 
 <p align="center">
-  A lightweight Windows desktop launcher for local AI models: <code>llama.cpp</code> GGUF models, vision models, video and image generators, and custom local servers.
+  A lightweight Windows desktop launcher and system-tray manager for local AI models: <code>llama.cpp</code> GGUF models, vision models, video and image generators, and custom local servers.
 </p>
 
 ## What it does
 
-ModelDock gives you one pin-to-taskbar Windows window to pick a local model, check whether it fits in your GPU's free VRAM right now, start or stop the background server, and open your preferred browser UI.
+ModelDock gives you one pin-to-taskbar Windows app to pick a local model, download new GGUFs from Hugging Face, check whether a model fits in your GPU's free VRAM right now, start or stop the background server, and open your preferred browser WebUI.
 
-- **Works with any local model:** Launch any GGUF LLM or VLM via `llama-server.exe` (with automatic `mmproj` vision projector and speculative draft pairing), or register video generators, image generators, and custom local server scripts (`ComfyUI`, `Wan`, `LTX`, `vLLM`, Python/Batch launchers).
+- **Native Windows system tray:** Built directly on Win32 `Shell_NotifyIconW`. Closing the window minimizes to the notification area by default (configurable in **Tools -> Preferences** along with **Start minimized to system tray**). Right-click the tray icon for quick controls: `Open ModelDock`, `Start/Stop Server`, `Open WebUI`, `Download Models Online...`, `Check for Updates`, `Preferences`, `About`, `Exit`.
+- **Hugging Face Model Hub (`Models -> Download Models Online...`):** Search online GGUF repositories, filter by tag, parameter size, and GPU VRAM limit, sign in with a Hugging Face Access Token for gated models, and download with HTTP `Range` pause, resume, cancel, live network speed, live disk speed, ETA, and automatic model registration (including companion `mmproj` vision projectors).
+- **Works with any local model:** Launch any GGUF LLM or VLM via `llama-server.exe`, or register video generators, image generators, and custom local server scripts (`ComfyUI`, Python, Batch).
 - **Runtime tuning on the main bar:** Switch context length (`8K` to `128K`), toggle Flash Attention (`-fa on|off`), pick KV cache precision (`f16`, `q8_0`, `q4_0`), or enable Low-VRAM / Coexist mode for partial CPU offload when other apps need GPU memory.
+- **Open WebUI ready (or built-in `llama-server` UI fallback):** Auto-detects a local Open WebUI install (`Start-OpenWebUI.bat` or `open-webui.exe`) for clean, low-overhead chat with zero baseline prompt bloat, and falls back to `http://127.0.0.1:8080` when no external UI is configured.
 - **Live VRAM and context indicator:** A status circle in the bottom-left corner polls `nvidia-smi` and the running server's `/slots` endpoint:
   - Green: enough free VRAM to launch, or model is running cleanly.
   - Red: free VRAM is below the estimated footprint (lower context, switch KV cache to `q4_0`, or enable Low-VRAM mode).
   - Yellow: active context window is filling up (default threshold: 75%).
-- **Persistent background state:** Servers run detached from the UI. Closing ModelDock leaves your model running; reopening it detects the active server and keeps the primary button on **Stop**.
+- **Persistent background state:** Servers run detached from the UI. Closing or minimizing ModelDock leaves your model running; reopening it keeps the primary button on **Stop**.
 - **Built-in `ModelDock-Tools` MCP server:** Connect an MCP-compatible AI assistant to inspect GPU VRAM, edit model settings, calculate GPU-appropriate defaults, and start or stop local servers over stdio (`ModelDock.exe --mcp`).
 - **Native Windows feel:** Win32 dialogs, smooth fade transitions on windows, dialogs, menus, and right-click context menus (respecting Windows Animation Effects), Start-on-boot registry toggle, GitHub Releases updater, and 12 built-in languages.
 
@@ -26,10 +29,8 @@ ModelDock gives you one pin-to-taskbar Windows window to pick a local model, che
 
 1. Download `ModelDock.exe` from the [latest GitHub Release](https://github.com/RealAnxiousGit/ModelDock/releases/latest) and put it anywhere convenient (or pin it to your taskbar).
 2. Open **Tools -> Preferences -> Server & Updates** and set the path to your `llama-server.exe` (ModelDock auto-detects `llama-server.exe` if it is on `PATH` or in a nearby `bin\llama-cpp\` folder).
-3. Add models via **Models -> Import Model...** (pick a `.gguf` file, a model folder, or a custom server launch command), or click **Models -> Scan Installed Models** to scan standard local model folders (`models\`, `~/models`, `~/.cache/lm-studio/models`).
+3. Download a model via **Models -> Download Models Online...**, import an existing file via **Models -> Import Model...**, or click **Models -> Scan Installed Models** to scan standard local folders (`Documents\ModelDock\instances`, `models\`, `~/models`, `~/.cache/lm-studio/models`).
 4. Pick a model, choose Context Size, Flash Attention, and KV Cache, optionally check **Also open the GUI in my web browser**, and click **Start**.
-
-By default, opening the Web UI navigates to your configured `Preferred GUI` launcher or URL (falling back to `llama-server`'s built-in browser UI at `http://127.0.0.1:8080`).
 
 ## Connecting `ModelDock-Tools` (MCP)
 
@@ -60,8 +61,8 @@ Exposed tools:
 
 ## Menus and tools
 
-- **Models:** Import Model, Model Settings, Scan Installed Models, Remove Selected Model, Exit. Right-click any row in the model list for the same quick actions.
-- **Tools:** Preferences, Open Web UI, Import from Agent (sync skills, rules, MCP configs, and memories from Antigravity, Claude Code, Codex/Cursor, or DeepSeek Harness), View Server Logs, GPU / VRAM Usage, Restart Server.
+- **Models:** Import Model, Model Settings, Download Models Online, Scan Installed Models, Remove Selected Model, Exit. Right-click any row in the model list for quick actions.
+- **Tools:** Preferences (Language, Start on boot, Start minimized, Minimize to tray, Preferred GUI, Download folder, MCP config), Open Web UI, Import from Agent, View Server Logs, GPU / VRAM Usage, Restart Server.
 - **Help:** Quick-Start Guide, Check for updates, About.
 
 ## Languages

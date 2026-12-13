@@ -428,3 +428,225 @@ Contexto al {0}%
 
 7. Open Tools -> Preferences and click Copy MCP Server Configuration to connect ModelDock-Tools to an AI assistant.
 7. Abre Herramientas -> Preferencias y haz clic en Copiar configuración del servidor MCP para conectar ModelDock-Tools a un asistente de IA.
+
+API Alias (optional):
+Alias de API (opcional):
+
+About
+Acerca de
+
+Access
+Acceso
+
+Access Token:
+Token de acceso:
+
+Any
+Cualquiera
+
+Cancel Download
+Cancelar descarga
+
+Check for Updates
+Buscar actualizaciones
+
+Close button (X) minimizes to system tray
+El botón cerrar (X) minimiza a la bandeja del sistema
+
+Detected GPU: {0} ({1} GB free / {2} GB total)
+GPU detectada: {0} ({1} GB libres / {2} GB totales)
+
+Disk Speed
+Velocidad disco
+
+Download & Install
+Descargar e instalar
+
+Download Models Online
+Descargar modelos en línea
+
+Download Models Online...
+Descargar modelos en línea...
+
+Downloads
+Descargas
+
+ETA
+Restante
+
+Enter a Hugging Face Read Access Token to download gated models.
+Introduce un token de acceso de lectura de Hugging Face para descargar modelos restringidos.
+
+Failed to connect to Hugging Face. Make sure you are connected to the internet and try again later.
+No se pudo conectar a Hugging Face. Asegúrate de estar conectado a internet e inténtalo más tarde.
+
+File
+Archivo
+
+Fits Free VRAM
+Cabe en VRAM libre
+
+Fits GPU
+Cabe en GPU
+
+Fits GPU ({0} GB)
+Cabe en GPU ({0} GB)
+
+GGUF File
+Archivo GGUF
+
+GPU Fit
+Ajuste GPU
+
+Gated
+Restringido
+
+Gated (token required)
+Restringido (requiere token)
+
+HF Token Set
+Token HF activo
+
+HF: {0}
+HF: {0}
+
+Hugging Face Model Hub
+Repositorio de modelos Hugging Face
+
+Include vision projector (mmproj)
+Incluir proyector de visión (mmproj)
+
+Installed model: {0}
+Modelo instalado: {0}
+
+Loading files for {0}...
+Cargando archivos de {0}...
+
+Max VRAM:
+VRAM máx.:
+
+Model Details & Quantizations
+Detalles del modelo y cuantizaciones
+
+ModelDock is still running in the system tray. Click its icon to open it, or right-click it and choose Exit to quit.
+ModelDock sigue ejecutándose en la bandeja del sistema. Haz clic en su icono para abrirlo o haz clic derecho y elige Salir.
+
+Models Download Folder:
+Carpeta de descarga de modelos:
+
+Needs Low-VRAM
+Requiere Baja VRAM
+
+Net Speed
+Velocidad red
+
+No NVIDIA GPU detected
+No se detectó GPU NVIDIA
+
+Online Models (GGUF)
+Modelos en línea (GGUF)
+
+Open
+Abierto
+
+Open Hugging Face Tokens Page
+Abrir página de tokens de Hugging Face
+
+Open ModelDock
+Abrir ModelDock
+
+Open WebUI
+Abrir WebUI
+
+Params
+Parámetros
+
+Params:
+Parámetros:
+
+Pause
+Pausar
+
+Please enter a Hugging Face access token.
+Introduce un token de acceso de Hugging Face.
+
+Progress
+Progreso
+
+Quant
+Cuantización
+
+Ready
+Listo
+
+Repository
+Repositorio
+
+Resume
+Reanudar
+
+Retry
+Reintentar
+
+Save to:
+Guardar en:
+
+Search
+Buscar
+
+Search error: {0}
+Error de búsqueda: {0}
+
+Search:
+Buscar:
+
+Searching Hugging Face...
+Buscando en Hugging Face...
+
+Select Models Download Directory
+Seleccionar carpeta de descarga de modelos
+
+Select a model on the left to inspect its GGUF files and VRAM fit.
+Selecciona un modelo a la izquierda para ver sus archivos GGUF y uso de VRAM.
+
+Showing {0} GGUF repositories
+Mostrando {0} repositorios GGUF
+
+Sign In
+Iniciar sesión
+
+Sign Out
+Cerrar sesión
+
+Sign in to Hugging Face
+Iniciar sesión en Hugging Face
+
+Signed in as {0}
+Conectado como {0}
+
+Signed in to Hugging Face as {0}.
+Sesión iniciada en Hugging Face como {0}.
+
+Size
+Tamaño
+
+Start Server
+Iniciar servidor
+
+Start minimized to system tray
+Iniciar minimizado en la bandeja del sistema
+
+Started download: {0}
+Descarga iniciada: {0}
+
+Stop Server
+Detener servidor
+
+Tag:
+Etiqueta:
+
+Verifying token with Hugging Face...
+Verificando token con Hugging Face...
+
+View on HF
+Ver en HF

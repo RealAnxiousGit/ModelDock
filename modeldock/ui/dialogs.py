@@ -5,13 +5,15 @@ from __future__ import annotations
 import threading
 import tkinter as tk
 import uuid
+import webbrowser
 from pathlib import Path
 from tkinter import filedialog, ttk
 from typing import Callable
 
 from .. import APP_NAME, APP_VERSION
 from ..agent_importer import AGENT_SOURCES, DiscoveredAsset, import_assets, scan_agent_assets
-from ..config import AppConfig, CONTEXT_OPTIONS, KV_CACHE_TYPES, MODEL_KINDS, ModelEntry
+from ..config import AppConfig, CONTEXT_OPTIONS, KV_CACHE_TYPES, MODEL_KINDS, ModelEntry, default_downloads_dir
+from ..hf_api import verify_hf_token
 from ..i18n import ALL_LANGS, from_code, system_default, tr, trf
 from ..mcp_server import MCP_SERVER_NAME, build_mcp_config_json
 from ..runner import log_files
@@ -76,11 +78,12 @@ class ModelEditorDialog(tk.Toplevel):
         self._existing = existing
         self._on_save = on_save
         title = tr("Model Settings") if existing else tr("Import Model")
-        _apply_dialog_chrome(self, parent, title, 580, 545)
+        _apply_dialog_chrome(self, parent, title, 580, 575)
 
         self.var_name = tk.StringVar(value=existing.name if existing else "")
         self.var_kind = tk.StringVar(value=existing.kind if existing else "llama-cpp")
         self.var_path = tk.StringVar(value=existing.path if existing else "")
+        self.var_alias = tk.StringVar(value=existing.alias if existing else "")
         self.var_mmproj = tk.StringVar(value=existing.mmproj_path if existing else "")
         self.var_mtp = tk.StringVar(value=existing.mtp_draft_path if existing else "")
         self.var_ctx = tk.StringVar(value=self._ctx_label(existing.default_context if existing else 32768))
@@ -188,8 +191,11 @@ class ModelEditorDialog(tk.Toplevel):
         ttk.Checkbutton(checks, text=tr("Enable Vision Projector"), variable=self.var_vision).pack(side="left", padx=(0, 14))
         ttk.Checkbutton(checks, text=tr("Enable MTP Speculative Drafter"), variable=self.var_mtp_on).pack(side="left")
 
-        ttk.Label(self.llama_group, text=tr("Custom CLI Flags:")).grid(row=5, column=0, sticky="w", pady=3)
-        ttk.Entry(self.llama_group, textvariable=self.var_extra).grid(row=5, column=1, columnspan=2, sticky="ew", pady=3)
+        ttk.Label(self.llama_group, text=tr("API Alias (optional):")).grid(row=5, column=0, sticky="w", pady=3)
+        ttk.Entry(self.llama_group, textvariable=self.var_alias).grid(row=5, column=1, columnspan=2, sticky="ew", pady=3)
+
+        ttk.Label(self.llama_group, text=tr("Custom CLI Flags:")).grid(row=6, column=0, sticky="w", pady=3)
+        ttk.Entry(self.llama_group, textvariable=self.var_extra).grid(row=6, column=1, columnspan=2, sticky="ew", pady=3)
         self._sync_kv_state()
 
         # Video / Image / Custom server options
@@ -323,7 +329,7 @@ class ModelEditorDialog(tk.Toplevel):
             name=name,
             kind=kind,
             path=self.var_path.get().strip(),
-            alias=self._existing.alias if self._existing else "",
+            alias=self.var_alias.get().strip(),
             mmproj_path=self.var_mmproj.get().strip(),
             mtp_draft_path=self.var_mtp.get().strip(),
             default_context=ctx_tokens,
@@ -361,7 +367,7 @@ class PreferencesDialog(tk.Toplevel):
         self._cfg = cfg
         self._on_applied = on_applied
         self._on_trigger_update = on_trigger_update
-        _apply_dialog_chrome(self, parent, tr("Preferences"), 560, 520)
+        _apply_dialog_chrome(self, parent, tr("Preferences"), 580, 595)
 
         s = cfg.settings
         lang_labels = [tr("System Default")] + [l.native_name for l in ALL_LANGS]
@@ -374,9 +380,12 @@ class PreferencesDialog(tk.Toplevel):
 
         self.var_lang = tk.StringVar(value=current_lang_label)
         self.var_boot = tk.BooleanVar(value=is_startup_enabled() or s.start_on_boot)
+        self.var_start_min = tk.BooleanVar(value=s.start_minimized)
+        self.var_min_tray = tk.BooleanVar(value=s.minimize_to_tray)
         self.var_auto_update = tk.BooleanVar(value=s.check_updates_on_startup)
         self.var_gui_path = tk.StringVar(value=s.preferred_gui)
         self.var_gui_url = tk.StringVar(value=s.preferred_gui_url)
+        self.var_dl_dir = tk.StringVar(value=s.downloads_dir or str(default_downloads_dir()))
         self.var_llama_exe = tk.StringVar(value=s.llama_server_path)
         self.var_host = tk.StringVar(value=s.default_host)
         self.var_port = tk.StringVar(value=str(s.default_port))
@@ -399,31 +408,37 @@ class PreferencesDialog(tk.Toplevel):
         ttk.Label(tab_gen, text=tr("Language:")).grid(row=0, column=0, sticky="w", pady=5)
         ttk.Combobox(tab_gen, textvariable=self.var_lang, values=lang_labels, state="readonly").grid(row=0, column=1, columnspan=2, sticky="ew", pady=5)
 
-        ttk.Checkbutton(tab_gen, text=tr("Start on system boot"), variable=self.var_boot).grid(row=1, column=0, columnspan=3, sticky="w", pady=5)
-        ttk.Checkbutton(tab_gen, text=tr("Check for updates on startup"), variable=self.var_auto_update).grid(row=2, column=0, columnspan=3, sticky="w", pady=5)
+        ttk.Checkbutton(tab_gen, text=tr("Start on system boot"), variable=self.var_boot).grid(row=1, column=0, columnspan=3, sticky="w", pady=4)
+        ttk.Checkbutton(tab_gen, text=tr("Start minimized to system tray"), variable=self.var_start_min).grid(row=2, column=0, columnspan=3, sticky="w", pady=4)
+        ttk.Checkbutton(tab_gen, text=tr("Close button (X) minimizes to system tray"), variable=self.var_min_tray).grid(row=3, column=0, columnspan=3, sticky="w", pady=4)
+        ttk.Checkbutton(tab_gen, text=tr("Check for updates on startup"), variable=self.var_auto_update).grid(row=4, column=0, columnspan=3, sticky="w", pady=4)
 
-        ttk.Separator(tab_gen, orient="horizontal").grid(row=3, column=0, columnspan=3, sticky="ew", pady=8)
+        ttk.Separator(tab_gen, orient="horizontal").grid(row=5, column=0, columnspan=3, sticky="ew", pady=7)
 
-        ttk.Label(tab_gen, text=tr("Preferred GUI:")).grid(row=4, column=0, sticky="w", pady=4)
-        ttk.Entry(tab_gen, textvariable=self.var_gui_path).grid(row=4, column=1, sticky="ew", pady=4, padx=(0, 6))
-        ttk.Button(tab_gen, text=tr("Browse..."), command=self._browse_gui).grid(row=4, column=2, pady=4)
+        ttk.Label(tab_gen, text=tr("Preferred GUI:")).grid(row=6, column=0, sticky="w", pady=4)
+        ttk.Entry(tab_gen, textvariable=self.var_gui_path).grid(row=6, column=1, sticky="ew", pady=4, padx=(0, 6))
+        ttk.Button(tab_gen, text=tr("Browse..."), command=self._browse_gui).grid(row=6, column=2, pady=4)
 
-        ttk.Label(tab_gen, text=tr("Web UI URL:")).grid(row=5, column=0, sticky="w", pady=4)
-        ttk.Entry(tab_gen, textvariable=self.var_gui_url).grid(row=5, column=1, columnspan=2, sticky="ew", pady=4)
+        ttk.Label(tab_gen, text=tr("Web UI URL:")).grid(row=7, column=0, sticky="w", pady=4)
+        ttk.Entry(tab_gen, textvariable=self.var_gui_url).grid(row=7, column=1, columnspan=2, sticky="ew", pady=4)
 
-        ttk.Separator(tab_gen, orient="horizontal").grid(row=6, column=0, columnspan=3, sticky="ew", pady=8)
+        ttk.Label(tab_gen, text=tr("Models Download Folder:")).grid(row=8, column=0, sticky="w", pady=4)
+        ttk.Entry(tab_gen, textvariable=self.var_dl_dir).grid(row=8, column=1, sticky="ew", pady=4, padx=(0, 6))
+        ttk.Button(tab_gen, text=tr("Browse..."), command=self._browse_dl_dir).grid(row=8, column=2, pady=4)
+
+        ttk.Separator(tab_gen, orient="horizontal").grid(row=9, column=0, columnspan=3, sticky="ew", pady=7)
 
         upd_row = ttk.Frame(tab_gen)
-        upd_row.grid(row=7, column=0, columnspan=3, sticky="ew", pady=4)
+        upd_row.grid(row=10, column=0, columnspan=3, sticky="ew", pady=4)
         self.btn_update = ttk.Button(upd_row, text=tr("Check for updates"), command=self._check_updates_now)
         self.btn_update.pack(side="left")
         self.lbl_upd = ttk.Label(upd_row, text=trf("Current version: v{0}", APP_VERSION))
         self.lbl_upd.pack(side="left", padx=(10, 0))
 
-        ttk.Separator(tab_gen, orient="horizontal").grid(row=8, column=0, columnspan=3, sticky="ew", pady=8)
+        ttk.Separator(tab_gen, orient="horizontal").grid(row=11, column=0, columnspan=3, sticky="ew", pady=7)
 
         mcp_row = ttk.Frame(tab_gen)
-        mcp_row.grid(row=9, column=0, columnspan=3, sticky="ew", pady=4)
+        mcp_row.grid(row=12, column=0, columnspan=3, sticky="ew", pady=4)
         ttk.Button(
             mcp_row,
             text=tr("Copy MCP Server Configuration"),
@@ -433,7 +448,7 @@ class PreferencesDialog(tk.Toplevel):
             tab_gen,
             text=tr("Copies a ModelDock-Tools entry to paste into your mcp_config.json file."),
             foreground="#555555",
-        ).grid(row=10, column=0, columnspan=3, sticky="w", pady=(2, 0))
+        ).grid(row=13, column=0, columnspan=3, sticky="w", pady=(2, 0))
 
         # Tab 2: Server & Repository
         tab_srv = ttk.Frame(nb, padding=12)
@@ -490,6 +505,11 @@ class PreferencesDialog(tk.Toplevel):
         if path:
             self.var_llama_exe.set(path)
 
+    def _browse_dl_dir(self) -> None:
+        folder = filedialog.askdirectory(parent=self, title=tr("Select Models Download Directory"))
+        if folder:
+            self.var_dl_dir.set(folder)
+
     def _copy_mcp_config(self) -> None:
         snippet = build_mcp_config_json()
         try:
@@ -527,9 +547,12 @@ class PreferencesDialog(tk.Toplevel):
         old_lang = s.language
         s.language = self._lang_map.get(self.var_lang.get(), "auto")
         s.start_on_boot = self.var_boot.get()
+        s.start_minimized = self.var_start_min.get()
+        s.minimize_to_tray = self.var_min_tray.get()
         s.check_updates_on_startup = self.var_auto_update.get()
         s.preferred_gui = self.var_gui_path.get().strip()
         s.preferred_gui_url = self.var_gui_url.get().strip()
+        s.downloads_dir = self.var_dl_dir.get().strip() or str(default_downloads_dir())
         s.llama_server_path = self.var_llama_exe.get().strip()
         s.default_host = self.var_host.get().strip() or "127.0.0.1"
         s.github_repo = self.var_repo.get().strip()
@@ -729,3 +752,99 @@ def handle_update_ui(parent: tk.Misc, res: UpdateCheckResult, saved_token: str, 
                 parent.after(0, finish_err)
 
         threading.Thread(target=download_worker, daemon=True).start()
+
+
+class HFLoginDialog(tk.Toplevel):
+    """Sign in to Hugging Face with an Access Token for gated/private models."""
+
+    def __init__(
+        self,
+        parent: tk.Misc,
+        current_token: str = "",
+        current_user: str = "",
+        on_authenticated: Callable[[str, str], None] | None = None,
+    ) -> None:
+        super().__init__(parent)
+        self._on_authenticated = on_authenticated
+        self._verifying = False
+        _apply_dialog_chrome(self, parent, tr("Sign in to Hugging Face"), 470, 225)
+
+        self.var_token = tk.StringVar(value=current_token)
+        status_msg = (
+            trf("Signed in as {0}", current_user)
+            if current_user
+            else tr("Enter a Hugging Face Read Access Token to download gated models.")
+        )
+
+        frame = ttk.Frame(self, padding=14)
+        frame.pack(fill="both", expand=True)
+        frame.columnconfigure(1, weight=1)
+
+        self.lbl_info = ttk.Label(frame, text=status_msg, wraplength=430)
+        self.lbl_info.grid(row=0, column=0, columnspan=2, sticky="w", pady=(0, 10))
+
+        ttk.Label(frame, text=tr("Access Token:")).grid(row=1, column=0, sticky="w", pady=6)
+        self.ent_token = ttk.Entry(frame, textvariable=self.var_token, show="*")
+        self.ent_token.grid(row=1, column=1, sticky="ew", pady=6, padx=(8, 0))
+
+        link_row = ttk.Frame(frame)
+        link_row.grid(row=2, column=0, columnspan=2, sticky="w", pady=(4, 12))
+        ttk.Button(
+            link_row,
+            text=tr("Open Hugging Face Tokens Page"),
+            command=lambda: webbrowser.open("https://huggingface.co/settings/tokens"),
+        ).pack(side="left")
+
+        btns = ttk.Frame(frame)
+        btns.grid(row=3, column=0, columnspan=2, sticky="ew")
+        if current_token or current_user:
+            ttk.Button(btns, text=tr("Sign Out"), command=self._sign_out).pack(side="left")
+        ttk.Button(btns, text=tr("Cancel"), width=10, command=lambda: fade_out_and_destroy(self, 105)).pack(side="right")
+        self.btn_login = ttk.Button(btns, text=tr("Sign In"), width=12, command=self._verify_and_save)
+        self.btn_login.pack(side="right", padx=(0, 6))
+
+        self.ent_token.bind("<Return>", lambda _e: self._verify_and_save())
+        _reveal_dialog(self)
+
+    def _sign_out(self) -> None:
+        if self._on_authenticated:
+            self._on_authenticated("", "")
+        fade_out_and_destroy(self, 105)
+
+    def _verify_and_save(self) -> None:
+        if self._verifying:
+            return
+        token = self.var_token.get().strip()
+        if not token:
+            message_box(APP_NAME, tr("Please enter a Hugging Face access token."), MB_OK | MB_ICONERROR, self.winfo_id())
+            return
+        self._verifying = True
+        self.btn_login.configure(state="disabled")
+        self.lbl_info.configure(text=tr("Verifying token with Hugging Face..."))
+
+        def worker() -> None:
+            try:
+                user = verify_hf_token(token)
+                self.after(0, lambda: self._finish_ok(token, user))
+            except Exception as exc:
+                msg = str(exc)
+                self.after(0, lambda: self._finish_err(msg))
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _finish_ok(self, token: str, user: str) -> None:
+        if not self.winfo_exists():
+            return
+        self._verifying = False
+        if self._on_authenticated:
+            self._on_authenticated(token, user)
+        message_box(APP_NAME, trf("Signed in to Hugging Face as {0}.", user), MB_OK | MB_ICONINFORMATION, self.winfo_id())
+        fade_out_and_destroy(self, 105)
+
+    def _finish_err(self, err: str) -> None:
+        if not self.winfo_exists():
+            return
+        self._verifying = False
+        self.btn_login.configure(state="normal")
+        self.lbl_info.configure(text=err)
+        message_box(APP_NAME, err, MB_OK | MB_ICONERROR, self.winfo_id())

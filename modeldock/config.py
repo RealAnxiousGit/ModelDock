@@ -53,6 +53,26 @@ def default_sync_dir() -> Path:
     return config_dir() / "synced-context"
 
 
+def default_downloads_dir() -> Path:
+    return Path.home() / "Documents" / "ModelDock" / "instances"
+
+
+def detect_preferred_gui() -> tuple[str, str]:
+    base = app_base_dir()
+    for candidate in (
+        base / "Start-OpenWebUI.bat",
+        base.parent / "Start-OpenWebUI.bat",
+        base / "open-webui" / ".venv" / "Scripts" / "open-webui.exe",
+        base.parent / "open-webui" / ".venv" / "Scripts" / "open-webui.exe",
+    ):
+        if candidate.is_file():
+            return str(candidate.resolve()), "http://127.0.0.1:3080"
+    on_path = shutil.which("open-webui") or shutil.which("open-webui.exe")
+    if on_path:
+        return str(Path(on_path).resolve()), "http://127.0.0.1:3080"
+    return "", DEFAULT_WEB_GUI_URL
+
+
 def detect_llama_server_path() -> str:
     on_path = shutil.which("llama-server") or shutil.which("llama-server.exe")
     if on_path:
@@ -76,6 +96,7 @@ def default_models_dirs() -> list[Path]:
     base = app_base_dir()
     home = Path.home()
     candidates = [
+        default_downloads_dir(),
         base / "models",
         base.parent / "models",
         home / "models",
@@ -138,11 +159,16 @@ class ModelEntry:
 class AppSettings:
     language: str = "auto"
     start_on_boot: bool = False
+    start_minimized: bool = False
+    minimize_to_tray: bool = True
     check_updates_on_startup: bool = True
     open_gui_on_start: bool = True
-    preferred_gui: str = ""
-    preferred_gui_url: str = DEFAULT_WEB_GUI_URL
+    preferred_gui: str = field(default_factory=lambda: detect_preferred_gui()[0])
+    preferred_gui_url: str = field(default_factory=lambda: detect_preferred_gui()[1])
     llama_server_path: str = field(default_factory=detect_llama_server_path)
+    downloads_dir: str = field(default_factory=lambda: str(default_downloads_dir()))
+    hf_token: str = ""
+    hf_username: str = ""
     default_host: str = "127.0.0.1"
     default_port: int = 8080
     threads: int = 0
@@ -288,7 +314,11 @@ def save_config(cfg: AppConfig, path: Path | None = None) -> None:
 
 
 def scan_additional_gguf_models(cfg: AppConfig, search_dirs: list[Path] | None = None) -> int:
-    roots = search_dirs if search_dirs is not None else default_models_dirs()
+    roots = list(search_dirs) if search_dirs is not None else default_models_dirs()
+    if search_dirs is None and cfg.settings.downloads_dir:
+        dl = Path(cfg.settings.downloads_dir)
+        if dl.is_dir() and dl not in roots:
+            roots.insert(0, dl)
     known_paths = {os.path.normcase(os.path.abspath(m.path)) for m in cfg.models if m.path}
     added = 0
     for entry in _discover_default_models(search_dirs=roots, default_port=cfg.settings.default_port):

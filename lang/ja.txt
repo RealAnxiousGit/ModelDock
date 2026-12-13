@@ -428,3 +428,225 @@ Context {0}% full
 
 7. Open Tools -> Preferences and click Copy MCP Server Configuration to connect ModelDock-Tools to an AI assistant.
 7. ツール -> 環境設定を開き、「MCP サーバー設定をコピー」をクリックして ModelDock-Tools を AI アシスタントに接続します。
+
+API Alias (optional):
+API エイリアス（任意）:
+
+About
+バージョン情報
+
+Access
+アクセス
+
+Access Token:
+アクセストークン:
+
+Any
+すべて
+
+Cancel Download
+ダウンロードを中止
+
+Check for Updates
+アップデートを確認
+
+Close button (X) minimizes to system tray
+閉じるボタン (X) でシステムトレイに最小化
+
+Detected GPU: {0} ({1} GB free / {2} GB total)
+検出された GPU: {0} ({1} GB 空き / {2} GB 合計)
+
+Disk Speed
+ディスク速度
+
+Download & Install
+ダウンロードしてインストール
+
+Download Models Online
+オンラインでモデルをダウンロード
+
+Download Models Online...
+オンラインでモデルをダウンロード...
+
+Downloads
+ダウンロード
+
+ETA
+残り時間
+
+Enter a Hugging Face Read Access Token to download gated models.
+制限付きモデルをダウンロードするには Hugging Face の読み取りアクセストークンを入力してください。
+
+Failed to connect to Hugging Face. Make sure you are connected to the internet and try again later.
+Hugging Face に接続できませんでした。インターネット接続を確認してからやり直してください。
+
+File
+ファイル
+
+Fits Free VRAM
+空き VRAM 内に収まる
+
+Fits GPU
+GPU に収まる
+
+Fits GPU ({0} GB)
+GPU 適合 ({0} GB)
+
+GGUF File
+GGUF ファイル
+
+GPU Fit
+GPU 適合
+
+Gated
+制限付き
+
+Gated (token required)
+制限付き（トークン必要）
+
+HF Token Set
+HF トークン設定済み
+
+HF: {0}
+HF: {0}
+
+Hugging Face Model Hub
+Hugging Face モデルハブ
+
+Include vision projector (mmproj)
+ビジョンプロジェクタ (mmproj) を含める
+
+Installed model: {0}
+モデルをインストールしました: {0}
+
+Loading files for {0}...
+{0} のファイルを読み込み中...
+
+Max VRAM:
+最大 VRAM:
+
+Model Details & Quantizations
+モデル詳細と量子化ファイル
+
+ModelDock is still running in the system tray. Click its icon to open it, or right-click it and choose Exit to quit.
+ModelDock はシステムトレイで動作中です。アイコンをクリックして開くか、右クリックで終了します。
+
+Models Download Folder:
+モデル保存フォルダ:
+
+Needs Low-VRAM
+低 VRAM モードが必要
+
+Net Speed
+通信速度
+
+No NVIDIA GPU detected
+NVIDIA GPU が検出されません
+
+Online Models (GGUF)
+オンラインモデル (GGUF)
+
+Open
+公開
+
+Open Hugging Face Tokens Page
+Hugging Face トークンページを開く
+
+Open ModelDock
+ModelDock を開く
+
+Open WebUI
+WebUI を開く
+
+Params
+パラメータ
+
+Params:
+パラメータ:
+
+Pause
+一時停止
+
+Please enter a Hugging Face access token.
+Hugging Face アクセストークンを入力してください。
+
+Progress
+進捗
+
+Quant
+量子化
+
+Ready
+準備完了
+
+Repository
+リポジトリ
+
+Resume
+再開
+
+Retry
+再試行
+
+Save to:
+保存先:
+
+Search
+検索
+
+Search error: {0}
+検索エラー: {0}
+
+Search:
+検索:
+
+Searching Hugging Face...
+Hugging Face を検索中...
+
+Select Models Download Directory
+モデル保存フォルダを選択
+
+Select a model on the left to inspect its GGUF files and VRAM fit.
+左側のモデルを選択すると、GGUF ファイルと VRAM 適合状況を確認できます。
+
+Showing {0} GGUF repositories
+{0} 件の GGUF リポジトリを表示中
+
+Sign In
+ログイン
+
+Sign Out
+ログアウト
+
+Sign in to Hugging Face
+Hugging Face にログイン
+
+Signed in as {0}
+{0} としてログイン中
+
+Signed in to Hugging Face as {0}.
+Hugging Face に {0} としてログインしました。
+
+Size
+サイズ
+
+Start Server
+サーバーを起動
+
+Start minimized to system tray
+システムトレイに最小化して起動
+
+Started download: {0}
+ダウンロードを開始しました: {0}
+
+Stop Server
+サーバーを停止
+
+Tag:
+タグ:
+
+Verifying token with Hugging Face...
+Hugging Face でトークンを確認中...
+
+View on HF
+HF で表示
