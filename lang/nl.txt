@@ -767,3 +767,15 @@ Aangepaste mirror-URL
 
 Recommended for your system
 Aanbevolen voor uw systeem
+
+Theme:
+Thema:
+
+System
+Systeem
+
+Light
+Licht
+
+Dark (Night Mode)
+Donker (Nachtmodus)

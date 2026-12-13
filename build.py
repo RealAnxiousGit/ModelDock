@@ -49,6 +49,8 @@ def main() -> None:
         "modeldock.downloader",
         "--hidden-import",
         "modeldock.ui.model_hub",
+        "--hidden-import",
+        "modeldock.ui.theme",
         "--exclude-module",
         "numpy",
         str(root / "main.py"),

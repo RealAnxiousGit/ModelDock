@@ -767,3 +767,15 @@ URL do espelho personalizado
 
 Recommended for your system
 Recomendado para o seu sistema
+
+Theme:
+Tema:
+
+System
+Sistema
+
+Light
+Claro
+
+Dark (Night Mode)
+Escuro (Modo noturno)

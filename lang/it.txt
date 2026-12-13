@@ -767,3 +767,15 @@ URL mirror personalizzato
 
 Recommended for your system
 Consigliato per il tuo sistema
+
+Theme:
+Tema:
+
+System
+Sistema
+
+Light
+Chiaro
+
+Dark (Night Mode)
+Scuro (Modalita notte)

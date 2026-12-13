@@ -767,3 +767,15 @@ Eigene Spiegel-URL
 
 Recommended for your system
 Empfohlen fuer Ihr System
+
+Theme:
+Design:
+
+System
+System
+
+Light
+Hell
+
+Dark (Night Mode)
+Dunkel (Nachtmodus)

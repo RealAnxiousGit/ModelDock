@@ -8,8 +8,12 @@ import tkinter as tk
 from dataclasses import dataclass
 from typing import Callable
 
+from .theme import current_palette
+
 SPI_GETCLIENTAREAANIMATION = 0x1042
 DWMWA_TRANSITIONS_FORCEDISABLED = 3
+DWMWA_USE_IMMERSIVE_DARK_MODE_OLD = 19
+DWMWA_USE_IMMERSIVE_DARK_MODE = 20
 DWMWA_WINDOW_CORNER_PREFERENCE = 33
 DWMWCP_ROUND = 2
 DWMWCP_ROUNDSMALL = 3
@@ -36,8 +40,8 @@ def _root_hwnd(win: tk.Misc) -> int:
         return 0
 
 
-def apply_win11_chrome(win: tk.Misc, small_corners: bool = False) -> None:
-    """Enable native Windows 11 DWM rounded corners and system transitions."""
+def apply_win11_chrome(win: tk.Misc, small_corners: bool = False, dark: bool | None = None) -> None:
+    """Enable native Windows 11 DWM rounded corners, dark/light title bar, and transitions."""
     try:
         win.update_idletasks()
         hwnd = _root_hwnd(win)
@@ -52,6 +56,15 @@ def apply_win11_chrome(win: tk.Misc, small_corners: bool = False) -> None:
         dwmapi.DwmSetWindowAttribute(
             hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, ctypes.byref(corner), ctypes.sizeof(corner)
         )
+        is_dark = current_palette().is_dark if dark is None else bool(dark)
+        dark_val = ctypes.c_int(1 if is_dark else 0)
+        hr = dwmapi.DwmSetWindowAttribute(
+            hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, ctypes.byref(dark_val), ctypes.sizeof(dark_val)
+        )
+        if hr != 0:
+            dwmapi.DwmSetWindowAttribute(
+                hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE_OLD, ctypes.byref(dark_val), ctypes.sizeof(dark_val)
+            )
     except Exception:
         pass
 
@@ -161,14 +174,6 @@ class MenuItem:
 class FadePopupMenu:
     """Native-styled Win32/Win11 dropdown & context menu with smooth alpha fade transitions."""
 
-    BG = "#FAFAFA"
-    BORDER = "#CCCCCC"
-    TEXT = "#1B1B1B"
-    TEXT_DISABLED = "#8E8E8E"
-    HOVER_BG = "#E5F1FB"
-    HOVER_BORDER = "#0078D7"
-    SEP_COLOR = "#E2E2E2"
-
     def __init__(
         self,
         parent: tk.Misc,
@@ -185,6 +190,14 @@ class FadePopupMenu:
         self._active_idx: int = -1
         self._root_bind_id: str | None = None
         self._closed = False
+        p = current_palette()
+        self.BG = p.surface
+        self.BORDER = p.border
+        self.TEXT = p.fg
+        self.TEXT_DISABLED = p.fg_disabled
+        self.HOVER_BG = p.hover_bg
+        self.HOVER_BORDER = p.hover_border
+        self.SEP_COLOR = p.sep
 
     def show(self, x: int, y: int) -> None:
         win = tk.Toplevel(self._parent)
@@ -341,13 +354,13 @@ class FadePopupMenu:
 class FadeMenuBar(tk.Frame):
     """Native-look Win32 top menu bar whose dropdowns smoothly fade in and out."""
 
-    BAR_BG = "#FFFFFF"
-    BORDER = "#E0E0E0"
-    TEXT = "#1B1B1B"
-    HOVER_BG = "#E5F1FB"
-    ACTIVE_BG = "#CCE4F7"
-
     def __init__(self, parent: tk.Misc) -> None:
+        p = current_palette()
+        self.BAR_BG = p.surface
+        self.BORDER = p.sep
+        self.TEXT = p.fg
+        self.HOVER_BG = p.hover_bg
+        self.ACTIVE_BG = p.active_bg
         super().__init__(parent, bg=self.BAR_BG, height=26)
         self._entries: list[tuple[str, Callable[[], list[MenuItem]], tk.Label]] = []
         self._active_popup: FadePopupMenu | None = None

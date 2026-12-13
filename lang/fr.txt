@@ -767,3 +767,15 @@ URL du miroir personnalise
 
 Recommended for your system
 Recommande pour votre systeme
+
+Theme:
+Theme:
+
+System
+Systeme
+
+Light
+Clair
+
+Dark (Night Mode)
+Sombre (Mode nuit)

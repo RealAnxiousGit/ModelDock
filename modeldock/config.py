@@ -158,6 +158,7 @@ class ModelEntry:
 @dataclass
 class AppSettings:
     language: str = "auto"
+    theme: str = "system"
     start_on_boot: bool = False
     start_minimized: bool = False
     minimize_to_tray: bool = True

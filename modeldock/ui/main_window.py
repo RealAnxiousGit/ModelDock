@@ -61,6 +61,7 @@ from .motion import (
     fade_out_and_destroy,
 )
 from .model_hub import ModelHubDialog
+from .theme import apply_theme, apply_window_theme, style_text_widget
 
 
 class MainWindow(tk.Tk):
@@ -88,9 +89,7 @@ class MainWindow(tk.Tk):
         self._tray_hint_shown = False
         self._quitting = False
 
-        style = ttk.Style(self)
-        if "vista" in style.theme_names():
-            style.theme_use("vista")
+        apply_theme(self, self.cfg.settings.theme)
 
         self.title(APP_NAME)
         self.minsize(680, 440)
@@ -326,7 +325,13 @@ class MainWindow(tk.Tk):
         self.lbl_status = ttk.Label(status_line, text=tr("Checking GPU VRAM..."))
         self.lbl_status.pack(side="left", fill="x", expand=True)
 
-        self.btn_toggle = ttk.Button(bottom, text=tr("Start"), width=14, command=self._toggle_start_stop)
+        self.btn_toggle = ttk.Button(
+            bottom,
+            text=tr("Start"),
+            width=14,
+            style="Primary.TButton",
+            command=self._toggle_start_stop,
+        )
         self.btn_toggle.pack(side="right", padx=(12, 0), ipady=4)
 
     def _populate_models(self) -> None:
@@ -729,18 +734,29 @@ class MainWindow(tk.Tk):
         if self._focus_existing_dialog("preferences"):
             return
 
-        def on_applied(lang_changed: bool) -> None:
+        def on_applied(rebuild: bool) -> None:
             save_config(self.cfg)
             self._downloader.set_bandwidth_limits(
                 self.cfg.settings.download_min_bandwidth_mb_s,
                 self.cfg.settings.download_max_bandwidth_mb_s,
             )
-            if lang_changed:
+            apply_theme(self, self.cfg.settings.theme)
+            apply_win11_chrome(self)
+            if rebuild:
                 self._apply_configured_language()
                 self._build_menu()
                 self._build_body()
                 self._populate_models()
                 self._sync_controls_from_model()
+            for key, dlg in list(self._dialogs.items()):
+                if dlg is not None and dlg.winfo_exists():
+                    if hasattr(dlg, "apply_live_theme"):
+                        dlg.apply_live_theme()
+                    else:
+                        apply_window_theme(dlg)
+                        apply_win11_chrome(dlg)
+                        if hasattr(dlg, "text"):
+                            style_text_widget(dlg.text)
             self._refresh_status_async()
 
         def on_update(res) -> None:

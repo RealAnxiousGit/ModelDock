@@ -767,3 +767,15 @@ Ozel Yansi URL si
 
 Recommended for your system
 Sisteminiz icin onerilen
+
+Theme:
+Tema:
+
+System
+Sistem
+
+Light
+Acik
+
+Dark (Night Mode)
+Koyu (Gece Modu)

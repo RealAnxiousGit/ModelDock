@@ -767,3 +767,15 @@ Wlasny adres URL lustra
 
 Recommended for your system
 Zalecane dla Twojego systemu
+
+Theme:
+Motyw:
+
+System
+Systemowy
+
+Light
+Jasny
+
+Dark (Night Mode)
+Ciemny (Tryb nocny)

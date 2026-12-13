@@ -651,6 +651,38 @@ class TestModelDockCore(unittest.TestCase):
         self.assertTrue(is_recommended_repo_for_gpu(m_35b, 24576))
         self.assertFalse(is_recommended_repo_for_gpu(m_nsfw, 12227))
 
+    def test_theme_resolution_and_wcag_contrast(self) -> None:
+        from modeldock.ui.theme import DARK_PALETTE, LIGHT_PALETTE, detect_windows_theme, palette_for_mode, resolve_theme
+
+        def rel_lum(hex_color: str) -> float:
+            h = hex_color.lstrip("#")
+            rgb = [int(h[i : i + 2], 16) / 255.0 for i in (0, 2, 4)]
+            lin = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in rgb]
+            return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
+
+        def contrast(c1: str, c2: str) -> float:
+            l1, l2 = rel_lum(c1), rel_lum(c2)
+            return (max(l1, l2) + 0.05) / (min(l1, l2) + 0.05)
+
+        self.assertEqual(resolve_theme("light"), "light")
+        self.assertEqual(resolve_theme("dark"), "dark")
+        self.assertEqual(resolve_theme("system"), detect_windows_theme())
+        self.assertTrue(palette_for_mode("dark").is_dark)
+        self.assertFalse(palette_for_mode("light").is_dark)
+
+        for pal in (LIGHT_PALETTE, DARK_PALETTE):
+            self.assertGreaterEqual(contrast(pal.fg, pal.bg), 4.5)
+            self.assertGreaterEqual(contrast(pal.fg, pal.surface), 4.5)
+            self.assertGreaterEqual(contrast(pal.fg_muted, pal.bg), 4.5)
+            self.assertGreaterEqual(contrast(pal.accent_fg, pal.accent), 4.5)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "cfg.json"
+            cfg = AppConfig()
+            cfg.settings.theme = "dark"
+            save_config(cfg, p)
+            self.assertEqual(load_config(p).settings.theme, "dark")
+
 
 if __name__ == "__main__":
     unittest.main()

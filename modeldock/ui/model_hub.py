@@ -28,6 +28,7 @@ from ..vram import GpuStats, query_gpu_stats
 from .dialogs import HFLoginDialog, _apply_dialog_chrome, _reveal_dialog
 from .icons import make_star_photoimage
 from .motion import fade_out_and_destroy
+from .theme import apply_window_theme, style_text_widget
 
 SIZE_FILTERS: tuple[str, ...] = ("All", "<= 4B", "7B-9B", "12B-14B", "24B-32B", "70B+")
 
@@ -103,7 +104,8 @@ class ModelHubDialog(tk.Toplevel):
         vram_options = self._rebuild_vram_options()
         self.var_vram = tk.StringVar(value=vram_options[0])
         self.var_mmproj = tk.BooleanVar(value=True)
-        self._star_icon = make_star_photoimage(self, size=15)
+        self._star_icon = make_star_photoimage(self, size=14, canvas_w=28, canvas_h=16)
+        self._star_legend_icon = make_star_photoimage(self, size=14, canvas_w=16, canvas_h=16)
 
         self._build_ui(vram_options)
         self.var_query.trace_add("write", self._on_query_changed)
@@ -213,15 +215,21 @@ class ModelHubDialog(tk.Toplevel):
         m_wrap = ttk.Frame(left)
         m_wrap.pack(fill="both", expand=True)
         m_cols = ("repo", "author", "params", "downloads", "access")
-        self.models_tree = ttk.Treeview(m_wrap, columns=m_cols, show="tree headings", selectmode="browse")
+        self.models_tree = ttk.Treeview(
+            m_wrap,
+            columns=m_cols,
+            show="tree headings",
+            selectmode="browse",
+            style="StarList.Treeview",
+        )
         self.models_tree.heading("#0", text="")
         self.models_tree.heading("repo", text=tr("Repository"))
         self.models_tree.heading("author", text=tr("Author"))
         self.models_tree.heading("params", text=tr("Params"))
         self.models_tree.heading("downloads", text=tr("Downloads"))
         self.models_tree.heading("access", text=tr("Access"))
-        self.models_tree.column("#0", width=26, minwidth=24, stretch=False, anchor="center")
-        self.models_tree.column("repo", width=175, anchor="w")
+        self.models_tree.column("#0", width=34, minwidth=34, stretch=False, anchor="center")
+        self.models_tree.column("repo", width=168, anchor="w")
         self.models_tree.column("author", width=115, anchor="w")
         self.models_tree.column("params", width=55, anchor="center")
         self.models_tree.column("downloads", width=78, anchor="e")
@@ -240,14 +248,15 @@ class ModelHubDialog(tk.Toplevel):
             variable=self.var_show_nsfw,
             command=self._on_nsfw_toggled,
         ).pack(side="left")
-        ttk.Label(left_foot, text=tr("Recommended for your system"), foreground="#555555").pack(side="right")
-        ttk.Label(left_foot, image=self._star_icon).pack(side="right", padx=(0, 4))
+        ttk.Label(left_foot, text=tr("Recommended for your system"), style="Muted.TLabel").pack(side="right")
+        ttk.Label(left_foot, image=self._star_legend_icon).pack(side="right", padx=(0, 4))
 
         # Right: card details + GGUF quantization files
         right = ttk.LabelFrame(self.split, text=tr("Model Details & Quantizations"), padding=6)
         self.split.add(right, weight=3)
 
         self.txt_desc = tk.Text(right, height=7, wrap="word", font=("Segoe UI", 9))
+        style_text_widget(self.txt_desc)
         self.txt_desc.insert("1.0", tr("Select a model on the left to inspect its GGUF files and VRAM fit."))
         self.txt_desc.configure(state="disabled")
         self.txt_desc.pack(fill="x", pady=(0, 6))
@@ -255,15 +264,22 @@ class ModelHubDialog(tk.Toplevel):
         f_wrap = ttk.Frame(right)
         f_wrap.pack(fill="both", expand=True)
         f_cols = ("file", "quant", "size", "vram", "fit")
-        self.files_tree = ttk.Treeview(f_wrap, columns=f_cols, show="tree headings", selectmode="browse", height=6)
+        self.files_tree = ttk.Treeview(
+            f_wrap,
+            columns=f_cols,
+            show="tree headings",
+            selectmode="browse",
+            height=6,
+            style="StarList.Treeview",
+        )
         self.files_tree.heading("#0", text="")
         self.files_tree.heading("file", text=tr("GGUF File"))
         self.files_tree.heading("quant", text=tr("Quant"))
         self.files_tree.heading("size", text=tr("Size"))
         self.files_tree.heading("vram", text=tr("Est. VRAM"))
         self.files_tree.heading("fit", text=tr("GPU Fit"))
-        self.files_tree.column("#0", width=26, minwidth=24, stretch=False, anchor="center")
-        self.files_tree.column("file", width=175, anchor="w")
+        self.files_tree.column("#0", width=34, minwidth=34, stretch=False, anchor="center")
+        self.files_tree.column("file", width=168, anchor="w")
         self.files_tree.column("quant", width=65, anchor="center")
         self.files_tree.column("size", width=68, anchor="e")
         self.files_tree.column("vram", width=72, anchor="e")
@@ -313,7 +329,7 @@ class ModelHubDialog(tk.Toplevel):
         dl_btns.pack(fill="x")
         self.lbl_status = ttk.Label(dl_btns, text=tr("Ready"))
         self.lbl_status.pack(side="left")
-        self.lbl_gpu = ttk.Label(dl_btns, text=tr("Detecting GPU..."), foreground="#555555")
+        self.lbl_gpu = ttk.Label(dl_btns, text=tr("Detecting GPU..."), style="Muted.TLabel")
         self.lbl_gpu.pack(side="left", padx=(14, 0))
         ttk.Button(dl_btns, text=tr("Close"), width=10, command=self._close).pack(side="right")
         self.btn_dl_cancel = ttk.Button(dl_btns, text=tr("Cancel Download"), state="disabled", command=self._cancel_dl)
@@ -699,6 +715,15 @@ class ModelHubDialog(tk.Toplevel):
             return
         self._refresh_downloads_tree()
         self._schedule_download_poll()
+
+    def apply_live_theme(self) -> None:
+        if not self.winfo_exists():
+            return
+        apply_window_theme(self)
+        style_text_widget(self.txt_desc)
+        from .motion import apply_win11_chrome
+
+        apply_win11_chrome(self)
 
     def _cancel_timers(self) -> None:
         for attr in ("_poll_job", "_debounce_job"):

@@ -767,3 +767,15 @@ Custom Mirror URL
 
 Recommended for your system
 お使いのシステムに推奨
+
+Theme:
+テーマ:
+
+System
+システム
+
+Light
+ライト
+
+Dark (Night Mode)
+ダーク (ナイトモード)

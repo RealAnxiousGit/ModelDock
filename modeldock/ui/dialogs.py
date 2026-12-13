@@ -30,6 +30,7 @@ from ..win32 import (
 )
 from .icons import asset_icon_path
 from .motion import apply_win11_chrome, fade_in_window, fade_out_and_destroy
+from .theme import apply_window_theme, style_text_widget
 
 
 def _apply_dialog_chrome(
@@ -42,6 +43,7 @@ def _apply_dialog_chrome(
 ) -> None:
     win.withdraw()
     win.title(title)
+    apply_window_theme(win)
     is_standalone = (not parent.winfo_viewable()) if standalone is None else standalone
     if not is_standalone:
         win.transient(parent)
@@ -401,8 +403,8 @@ class PreferencesDialog(tk.Toplevel):
         self._cfg = cfg
         self._on_applied = on_applied
         self._on_trigger_update = on_trigger_update
-        _apply_dialog_chrome(self, parent, tr("Preferences"), 610, 545)
-        self.minsize(560, 490)
+        _apply_dialog_chrome(self, parent, tr("Preferences"), 610, 565)
+        self.minsize(560, 510)
 
         s = cfg.settings
         lang_labels = [tr("System Default")] + [l.native_name for l in ALL_LANGS]
@@ -412,6 +414,15 @@ class PreferencesDialog(tk.Toplevel):
             matched = from_code(s.language)
             if matched:
                 current_lang_label = matched.native_name
+
+        self._theme_options: tuple[tuple[str, str], ...] = (
+            ("system", tr("System")),
+            ("light", tr("Light")),
+            ("dark", tr("Dark (Night Mode)")),
+        )
+        self._theme_label_to_key = {lbl: key for key, lbl in self._theme_options}
+        self._theme_key_to_label = {key: lbl for key, lbl in self._theme_options}
+        current_theme_label = self._theme_key_to_label.get(s.theme, self._theme_key_to_label["system"])
 
         self._server_label_to_key = {tr(label): key for key, label, _url in DOWNLOAD_SERVERS}
         self._server_key_to_label = {key: tr(label) for key, label, _url in DOWNLOAD_SERVERS}
@@ -427,6 +438,7 @@ class PreferencesDialog(tk.Toplevel):
         self._active_rate_unit = current_unit_key
 
         self.var_lang = tk.StringVar(value=current_lang_label)
+        self.var_theme = tk.StringVar(value=current_theme_label)
         self.var_boot = tk.BooleanVar(value=is_startup_enabled())
         self.var_start_min = tk.BooleanVar(value=s.start_minimized)
         self.var_min_tray = tk.BooleanVar(value=s.minimize_to_tray)
@@ -465,6 +477,13 @@ class PreferencesDialog(tk.Toplevel):
         grp_iface.columnconfigure(1, weight=1)
         ttk.Label(grp_iface, text=tr("Language:")).grid(row=0, column=0, sticky="w", pady=3, padx=(0, 8))
         ttk.Combobox(grp_iface, textvariable=self.var_lang, values=lang_labels, state="readonly").grid(row=0, column=1, sticky="ew", pady=3)
+        ttk.Label(grp_iface, text=tr("Theme:")).grid(row=1, column=0, sticky="w", pady=3, padx=(0, 8))
+        ttk.Combobox(
+            grp_iface,
+            textvariable=self.var_theme,
+            values=[lbl for _k, lbl in self._theme_options],
+            state="readonly",
+        ).grid(row=1, column=1, sticky="ew", pady=3)
 
         grp_tray = ttk.LabelFrame(tab_gen, text=tr("Startup & System Tray"), padding=10)
         grp_tray.pack(fill="x", pady=(0, 8))
@@ -499,7 +518,7 @@ class PreferencesDialog(tk.Toplevel):
         ttk.Label(
             grp_loc,
             text=tr("When enabled, prompts you to choose a folder before each download, defaulting to the folder above."),
-            foreground="#555555",
+            style="Muted.TLabel",
             wraplength=540,
         ).grid(row=2, column=0, columnspan=3, sticky="w", pady=(0, 2))
 
@@ -534,19 +553,19 @@ class PreferencesDialog(tk.Toplevel):
         ttk.Entry(bw_grid, textvariable=self.var_min_bw, width=10).grid(row=0, column=1, sticky="w", pady=3)
         self.lbl_min_unit = ttk.Label(bw_grid, text="")
         self.lbl_min_unit.grid(row=0, column=2, sticky="w", padx=(6, 10))
-        ttk.Label(bw_grid, text=tr("(0 = Disabled)"), foreground="#555555").grid(row=0, column=3, sticky="w")
+        ttk.Label(bw_grid, text=tr("(0 = Disabled)"), style="Muted.TLabel").grid(row=0, column=3, sticky="w")
 
         ttk.Label(bw_grid, text=tr("Maximum Bandwidth:")).grid(row=1, column=0, sticky="w", pady=3, padx=(0, 8))
         ttk.Entry(bw_grid, textvariable=self.var_max_bw, width=10).grid(row=1, column=1, sticky="w", pady=3)
         self.lbl_max_unit = ttk.Label(bw_grid, text="")
         self.lbl_max_unit.grid(row=1, column=2, sticky="w", padx=(6, 10))
-        ttk.Label(bw_grid, text=tr("(0 = Unlimited)"), foreground="#555555").grid(row=1, column=3, sticky="w")
+        ttk.Label(bw_grid, text=tr("(0 = Unlimited)"), style="Muted.TLabel").grid(row=1, column=3, sticky="w")
         self._sync_bw_unit_labels()
 
         ttk.Label(
             grp_bw,
             text=tr("If speed stays below minimum for 10s, ModelDock reconnects automatically and falls back to official HF CDN if on a mirror."),
-            foreground="#555555",
+            style="Muted.TLabel",
             wraplength=540,
         ).grid(row=2, column=0, columnspan=3, sticky="w", pady=(4, 0))
 
@@ -573,7 +592,7 @@ class PreferencesDialog(tk.Toplevel):
         ttk.Label(
             grp_mcp,
             text=tr("Copies a ModelDock-Tools entry to paste into your mcp_config.json file."),
-            foreground="#555555",
+            style="Muted.TLabel",
             wraplength=540,
         ).pack(anchor="w")
 
@@ -601,7 +620,7 @@ class PreferencesDialog(tk.Toplevel):
         ttk.Label(
             grp_gh,
             text=tr("Optional if already logged into GitHub CLI (gh auth login)."),
-            foreground="#555555",
+            style="Muted.TLabel",
         ).grid(row=2, column=0, columnspan=2, sticky="w", pady=(2, 0))
 
         # Dialog footer
@@ -736,7 +755,9 @@ class PreferencesDialog(tk.Toplevel):
             return
 
         old_lang = s.language
+        old_theme = s.theme
         s.language = self._lang_map.get(self.var_lang.get(), "auto")
+        s.theme = self._theme_label_to_key.get(self.var_theme.get(), "system")
         s.start_on_boot = self.var_boot.get()
         s.start_minimized = self.var_start_min.get()
         s.minimize_to_tray = self.var_min_tray.get()
@@ -764,7 +785,8 @@ class PreferencesDialog(tk.Toplevel):
             message_box(APP_NAME, trf("Could not update startup registry: {0}", exc), MB_OK | MB_ICONERROR, self.winfo_id())
 
         lang_changed = old_lang != s.language
-        self._on_applied(lang_changed)
+        theme_changed = old_theme != s.theme
+        self._on_applied(lang_changed or theme_changed)
         fade_out_and_destroy(self, 105)
 
 
@@ -868,6 +890,7 @@ class TextViewerDialog(tk.Toplevel):
         box = ttk.Frame(frame)
         box.pack(fill="both", expand=True)
         self.text = tk.Text(box, wrap="word", font=("Consolas" if refreshable else "Segoe UI", 9))
+        style_text_widget(self.text)
         scroll = ttk.Scrollbar(box, orient="vertical", command=self.text.yview)
         self.text.configure(yscrollcommand=scroll.set)
         self.text.pack(side="left", fill="both", expand=True)

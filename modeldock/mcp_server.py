@@ -93,6 +93,7 @@ TOOLS_SPEC: list[dict[str, Any]] = [
             "type": "object",
             "properties": {
                 "use_low_vram_mode": {"type": "boolean"},
+                "theme": {"type": "string", "enum": ["system", "light", "dark"]},
                 "last_selected_context": {"type": "integer"},
                 "vram_safety_buffer_mb": {"type": "integer"},
                 "context_warn_ratio": {"type": "number"},
@@ -401,6 +402,7 @@ def dispatch_tool(name: str, args: dict[str, Any], config_path: Path | None = No
     if name == "modeldock_update_preferences":
         editable = (
             "use_low_vram_mode",
+            "theme",
             "last_selected_context",
             "vram_safety_buffer_mb",
             "context_warn_ratio",

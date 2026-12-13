@@ -767,3 +767,15 @@ Custom Mirror URL
 
 Recommended for your system
 为您的系统推荐
+
+Theme:
+主题:
+
+System
+跟随系统
+
+Light
+浅色
+
+Dark (Night Mode)
+深色 (夜间模式)

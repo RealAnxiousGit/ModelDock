@@ -12,6 +12,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 from .motion import apply_win11_chrome, fade_in_window, fade_out_and_destroy
+from .theme import current_palette
 
 STATUS_COLORS = {
     "green": ("#16A34A", "#14532D"),
@@ -128,8 +129,13 @@ def generate_app_icon(target_path: Path, png_preview_path: Path | None = None) -
     return target_path
 
 
-def make_star_photoimage(master: tk.Misc, size: int = 15) -> tk.PhotoImage:
-    """Render a crisp supersampled golden star icon for recommended models."""
+def make_star_photoimage(
+    master: tk.Misc,
+    size: int = 14,
+    canvas_w: int = 28,
+    canvas_h: int = 16,
+) -> tk.PhotoImage:
+    """Render a crisp supersampled golden star centered inside a fixed transparent canvas."""
     scale = 4
     s = size * scale
     img = Image.new("RGBA", (s, s), (0, 0, 0, 0))
@@ -147,8 +153,12 @@ def make_star_photoimage(master: tk.Misc, size: int = 15) -> tk.PhotoImage:
 
     draw.polygon(points, fill=(245, 184, 0, 255), outline=(184, 125, 0, 255))
     star = img.resize((size, size), Image.Resampling.LANCZOS)
+    cw = max(size, canvas_w)
+    ch = max(size, canvas_h)
+    canvas = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
+    canvas.paste(star, ((cw - size) // 2, (ch - size) // 2))
     buf = io.BytesIO()
-    star.save(buf, format="PNG")
+    canvas.save(buf, format="PNG")
     b64 = base64.b64encode(buf.getvalue()).decode("ascii")
     return tk.PhotoImage(master=master, data=b64)
 
@@ -157,11 +167,7 @@ class StatusDot(tk.Canvas):
     """Native-blended circular VRAM/context status indicator with animated hover tooltip."""
 
     def __init__(self, master: tk.Widget, size: int = 16) -> None:
-        from tkinter import ttk
-
-        bg = ttk.Style(master).lookup("TFrame", "background") or "#F0F0F0"
-        if isinstance(master, (tk.Frame, tk.Tk, tk.Toplevel)):
-            bg = master.cget("background")
+        bg = current_palette().bg
         super().__init__(master, width=size, height=size, highlightthickness=0, bd=0, bg=bg)
         self._size = size
         pad = 2
@@ -188,11 +194,12 @@ class StatusDot(tk.Canvas):
         x = self.winfo_rootx() + self._size + 8
         y = self.winfo_rooty() - 6
         win.wm_geometry(f"+{x}+{y}")
+        p = current_palette()
         lbl = tk.Label(
             win,
             text=self._tooltip_text,
-            background="#FFFFE1",
-            foreground="#111111",
+            background=p.tooltip_bg,
+            foreground=p.tooltip_fg,
             relief="solid",
             borderwidth=1,
             padx=7,
