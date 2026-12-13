@@ -25,10 +25,14 @@ from modeldock.config import (
 from modeldock.downloader import DownloadManager
 from modeldock.hf_api import (
     DOWNLOAD_SERVERS,
+    HFModelSummary,
+    HFRepoFile,
     OfflineError,
     format_transfer_rate,
     is_nsfw_model,
+    is_recommended_repo_for_gpu,
     parse_param_billions,
+    recommend_gguf_file_index,
     resolve_download_base_url,
     search_gguf_models,
 )
@@ -616,6 +620,36 @@ class TestModelDockCore(unittest.TestCase):
         finally:
             root.destroy()
             del app
+
+    def test_recommend_gguf_and_repo_star_selection(self) -> None:
+        files_9b = [
+            HFRepoFile("dflash-9B-Q4_K_M.gguf", 240_000_000, "u0", "Q4_K_M", False, 1100),
+            HFRepoFile("Sample-9B-Q3_K_S.gguf", 4_200_000_000, "u1", "Q3_K_S", False, 5700),
+            HFRepoFile("Sample-9B-Q4_K_M.gguf", 5_600_000_000, "u2", "Q4_K_M", False, 7200),
+            HFRepoFile("Sample-9B-Q5_K_M.gguf", 6_400_000_000, "u3", "Q5_K_M", False, 8192),
+            HFRepoFile("Sample-9B-Q6_K.gguf", 7_300_000_000, "u4", "Q6_K", False, 9200),
+            HFRepoFile("Sample-9B-Q8_0.gguf", 9_500_000_000, "u5", "Q8_0", False, 11500),
+            HFRepoFile("mmproj-F16.gguf", 900_000_000, "u6", "mmproj", True, 1800),
+        ]
+        # 12 GB GPU with ~10 GB free should star Q5_K_M (index 3) and ignore auxiliary dflash/mmproj.
+        self.assertEqual(recommend_gguf_file_index(files_9b, gpu_total_mb=12227, gpu_free_mb=10200), 3)
+
+        files_12b = [
+            HFRepoFile("Sample-12B-Q3_K_M.gguf", 5_900_000_000, "u1", "Q3_K_M", False, 7500),
+            HFRepoFile("Sample-12B-Q4_K_M.gguf", 7_300_000_000, "u2", "Q4_K_M", False, 9200),
+            HFRepoFile("Sample-12B-Q5_K_M.gguf", 8_500_000_000, "u3", "Q5_K_M", False, 10800),
+        ]
+        # On 12 GB GPU for a 12B model, Q4_K_M gives better headroom than tight Q5_K_M.
+        self.assertEqual(recommend_gguf_file_index(files_12b, gpu_total_mb=12227, gpu_free_mb=10000), 1)
+        self.assertIsNone(recommend_gguf_file_index(files_12b, gpu_total_mb=4096, gpu_free_mb=3500))
+
+        m_9b = HFModelSummary("org/Model-9B-GGUF", "org", 1000, 10, False, param_b=9.0, is_nsfw=False)
+        m_35b = HFModelSummary("org/Model-35B-GGUF", "org", 1000, 10, False, param_b=35.0, is_nsfw=False)
+        m_nsfw = HFModelSummary("org/Model-9B-NSFW-GGUF", "org", 1000, 10, False, param_b=9.0, is_nsfw=True)
+        self.assertTrue(is_recommended_repo_for_gpu(m_9b, 12227))
+        self.assertFalse(is_recommended_repo_for_gpu(m_35b, 12227))
+        self.assertTrue(is_recommended_repo_for_gpu(m_35b, 24576))
+        self.assertFalse(is_recommended_repo_for_gpu(m_nsfw, 12227))
 
 
 if __name__ == "__main__":

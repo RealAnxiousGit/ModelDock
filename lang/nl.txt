@@ -764,3 +764,6 @@ Azie - HF-Mirror (hf-mirror.com)
 
 Custom Mirror URL
 Aangepaste mirror-URL
+
+Recommended for your system
+Aanbevolen voor uw systeem

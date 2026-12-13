@@ -764,3 +764,6 @@ Asia - HF-Mirror (hf-mirror.com)
 
 Custom Mirror URL
 URL de espejo personalizado
+
+Recommended for your system
+Recomendado para tu sistema

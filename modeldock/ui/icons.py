@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import base64
+import io
+import math
 import sys
 import tkinter as tk
 from pathlib import Path
@@ -123,6 +126,31 @@ def generate_app_icon(target_path: Path, png_preview_path: Path | None = None) -
         png_preview_path.parent.mkdir(parents=True, exist_ok=True)
         base.save(png_preview_path, format="PNG")
     return target_path
+
+
+def make_star_photoimage(master: tk.Misc, size: int = 15) -> tk.PhotoImage:
+    """Render a crisp supersampled golden star icon for recommended models."""
+    scale = 4
+    s = size * scale
+    img = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(img)
+
+    cx = (s - 1) / 2.0
+    cy = (s - 1) / 2.0 + scale * 0.35
+    outer_r = s * 0.44
+    inner_r = outer_r * 0.43
+    points: list[tuple[float, float]] = []
+    for idx in range(10):
+        angle = math.radians(-90 + idx * 36)
+        r = outer_r if idx % 2 == 0 else inner_r
+        points.append((cx + r * math.cos(angle), cy + r * math.sin(angle)))
+
+    draw.polygon(points, fill=(245, 184, 0, 255), outline=(184, 125, 0, 255))
+    star = img.resize((size, size), Image.Resampling.LANCZOS)
+    buf = io.BytesIO()
+    star.save(buf, format="PNG")
+    b64 = base64.b64encode(buf.getvalue()).decode("ascii")
+    return tk.PhotoImage(master=master, data=b64)
 
 
 class StatusDot(tk.Canvas):

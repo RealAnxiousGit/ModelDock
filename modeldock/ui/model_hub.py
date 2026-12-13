@@ -17,6 +17,8 @@ from ..hf_api import (
     TAG_CATEGORY_FILTERS,
     fetch_repo_gguf_files,
     format_transfer_rate,
+    is_recommended_repo_for_gpu,
+    recommend_gguf_file_index,
     resolve_download_base_url,
     resolve_hf_token,
     search_gguf_models,
@@ -24,6 +26,7 @@ from ..hf_api import (
 from ..i18n import tr, trf
 from ..vram import GpuStats, query_gpu_stats
 from .dialogs import HFLoginDialog, _apply_dialog_chrome, _reveal_dialog
+from .icons import make_star_photoimage
 from .motion import fade_out_and_destroy
 
 SIZE_FILTERS: tuple[str, ...] = ("All", "<= 4B", "7B-9B", "12B-14B", "24B-32B", "70B+")
@@ -100,6 +103,7 @@ class ModelHubDialog(tk.Toplevel):
         vram_options = self._rebuild_vram_options()
         self.var_vram = tk.StringVar(value=vram_options[0])
         self.var_mmproj = tk.BooleanVar(value=True)
+        self._star_icon = make_star_photoimage(self, size=15)
 
         self._build_ui(vram_options)
         self.var_query.trace_add("write", self._on_query_changed)
@@ -148,7 +152,9 @@ class ModelHubDialog(tk.Toplevel):
             else tr("No NVIDIA GPU detected")
         )
         self.lbl_gpu.configure(text=gpu_txt)
-        if self._repo_files:
+        if self._models:
+            self._apply_local_filters()
+        elif self._repo_files:
             self._refresh_files_tree()
 
     def _build_ui(self, vram_options: list[str]) -> None:
@@ -207,17 +213,19 @@ class ModelHubDialog(tk.Toplevel):
         m_wrap = ttk.Frame(left)
         m_wrap.pack(fill="both", expand=True)
         m_cols = ("repo", "author", "params", "downloads", "access")
-        self.models_tree = ttk.Treeview(m_wrap, columns=m_cols, show="headings", selectmode="browse")
+        self.models_tree = ttk.Treeview(m_wrap, columns=m_cols, show="tree headings", selectmode="browse")
+        self.models_tree.heading("#0", text="")
         self.models_tree.heading("repo", text=tr("Repository"))
         self.models_tree.heading("author", text=tr("Author"))
         self.models_tree.heading("params", text=tr("Params"))
         self.models_tree.heading("downloads", text=tr("Downloads"))
         self.models_tree.heading("access", text=tr("Access"))
-        self.models_tree.column("repo", width=190, anchor="w")
+        self.models_tree.column("#0", width=26, minwidth=24, stretch=False, anchor="center")
+        self.models_tree.column("repo", width=175, anchor="w")
         self.models_tree.column("author", width=115, anchor="w")
         self.models_tree.column("params", width=55, anchor="center")
         self.models_tree.column("downloads", width=78, anchor="e")
-        self.models_tree.column("access", width=68, anchor="center")
+        self.models_tree.column("access", width=66, anchor="center")
         m_scroll = ttk.Scrollbar(m_wrap, orient="vertical", command=self.models_tree.yview)
         self.models_tree.configure(yscrollcommand=m_scroll.set)
         self.models_tree.pack(side="left", fill="both", expand=True)
@@ -232,6 +240,8 @@ class ModelHubDialog(tk.Toplevel):
             variable=self.var_show_nsfw,
             command=self._on_nsfw_toggled,
         ).pack(side="left")
+        ttk.Label(left_foot, text=tr("Recommended for your system"), foreground="#555555").pack(side="right")
+        ttk.Label(left_foot, image=self._star_icon).pack(side="right", padx=(0, 4))
 
         # Right: card details + GGUF quantization files
         right = ttk.LabelFrame(self.split, text=tr("Model Details & Quantizations"), padding=6)
@@ -245,13 +255,15 @@ class ModelHubDialog(tk.Toplevel):
         f_wrap = ttk.Frame(right)
         f_wrap.pack(fill="both", expand=True)
         f_cols = ("file", "quant", "size", "vram", "fit")
-        self.files_tree = ttk.Treeview(f_wrap, columns=f_cols, show="headings", selectmode="browse", height=6)
+        self.files_tree = ttk.Treeview(f_wrap, columns=f_cols, show="tree headings", selectmode="browse", height=6)
+        self.files_tree.heading("#0", text="")
         self.files_tree.heading("file", text=tr("GGUF File"))
         self.files_tree.heading("quant", text=tr("Quant"))
         self.files_tree.heading("size", text=tr("Size"))
         self.files_tree.heading("vram", text=tr("Est. VRAM"))
         self.files_tree.heading("fit", text=tr("GPU Fit"))
-        self.files_tree.column("file", width=185, anchor="w")
+        self.files_tree.column("#0", width=26, minwidth=24, stretch=False, anchor="center")
+        self.files_tree.column("file", width=175, anchor="w")
         self.files_tree.column("quant", width=65, anchor="center")
         self.files_tree.column("size", width=68, anchor="e")
         self.files_tree.column("vram", width=72, anchor="e")
@@ -411,6 +423,7 @@ class ModelHubDialog(tk.Toplevel):
 
         shown = 0
         still_visible = False
+        gpu_total_mb = self._gpu.total_mb if self._gpu else None
         for m in self._models:
             if m.is_nsfw and not show_nsfw:
                 continue
@@ -418,12 +431,13 @@ class ModelHubDialog(tk.Toplevel):
                 continue
             param_txt = f"{m.param_b:g}B" if m.param_b is not None else "-"
             access_txt = f"🔒 {tr('Gated')}" if m.gated else tr("Open")
-            self.models_tree.insert(
-                "",
-                "end",
-                iid=m.repo_id,
-                values=(m.repo_name, m.author, param_txt, f"{m.downloads:,}", access_txt),
-            )
+            insert_kwargs: dict = {
+                "iid": m.repo_id,
+                "values": (m.repo_name, m.author, param_txt, f"{m.downloads:,}", access_txt),
+            }
+            if is_recommended_repo_for_gpu(m, gpu_total_mb):
+                insert_kwargs["image"] = self._star_icon
+            self.models_tree.insert("", "end", **insert_kwargs)
             if m.repo_id == prev_selected:
                 still_visible = True
             shown += 1
@@ -511,9 +525,17 @@ class ModelHubDialog(tk.Toplevel):
             self.files_tree.delete(item)
 
         limit_mb = self._vram_label_to_mb.get(self.var_vram.get())
-        for idx, f in enumerate(self._repo_files):
-            if limit_mb is not None and f.estimated_vram_mb > limit_mb:
-                continue
+        visible: list[tuple[int, HFRepoFile]] = [
+            (idx, f)
+            for idx, f in enumerate(self._repo_files)
+            if limit_mb is None or f.estimated_vram_mb <= limit_mb
+        ]
+        gpu_total_mb = self._gpu.total_mb if self._gpu else None
+        gpu_free_mb = self._gpu.free_mb if self._gpu else None
+        rec_vis_idx = recommend_gguf_file_index([f for _, f in visible], gpu_total_mb, gpu_free_mb)
+        rec_iid: str | None = None
+
+        for vis_idx, (orig_idx, f) in enumerate(visible):
             fit_txt = tr("Any")
             if self._gpu:
                 if f.estimated_vram_mb <= self._gpu.free_mb:
@@ -522,20 +544,26 @@ class ModelHubDialog(tk.Toplevel):
                     fit_txt = tr("Fits GPU")
                 else:
                     fit_txt = tr("Needs Low-VRAM")
-            self.files_tree.insert(
-                "",
-                "end",
-                iid=str(idx),
-                values=(
+            insert_kwargs: dict = {
+                "iid": str(orig_idx),
+                "values": (
                     Path(f.filename).name,
                     f.quant_label,
                     _format_size(f.size_bytes),
                     f"~{f.estimated_vram_mb / 1024:.1f} GB",
                     fit_txt,
                 ),
-            )
+            }
+            if rec_vis_idx is not None and vis_idx == rec_vis_idx:
+                insert_kwargs["image"] = self._star_icon
+                rec_iid = str(orig_idx)
+            self.files_tree.insert("", "end", **insert_kwargs)
+
         kids = self.files_tree.get_children()
-        if kids:
+        if rec_iid and rec_iid in kids:
+            self.files_tree.selection_set(rec_iid)
+            self.files_tree.see(rec_iid)
+        elif kids:
             self.files_tree.selection_set(kids[0])
         self._sync_action_buttons()
 

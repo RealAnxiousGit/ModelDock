@@ -764,3 +764,6 @@ Azja - HF-Mirror (hf-mirror.com)
 
 Custom Mirror URL
 Wlasny adres URL lustra
+
+Recommended for your system
+Zalecane dla Twojego systemu

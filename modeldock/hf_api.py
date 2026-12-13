@@ -371,3 +371,97 @@ def fetch_repo_gguf_files(
         readme = "No model card description available."
 
     return model_files, mmproj_files, readme
+
+
+def _is_auxiliary_model_filename(filename: str) -> bool:
+    name = Path(filename).name.lower()
+    return (
+        "mmproj" in name
+        or name.startswith("mtp-")
+        or name.startswith("dflash")
+        or name.startswith("draft-")
+        or "-draft" in name
+        or "_draft" in name
+    )
+
+
+def _quant_efficiency_score(quant_label: str) -> int:
+    q = (quant_label or "").upper()
+    if q == "Q5_K_M":
+        return 100
+    if q == "Q4_K_M":
+        return 94
+    if q == "Q6_K":
+        return 92
+    if q.startswith(("Q5_K", "UD-Q5", "IQ4_NL")):
+        return 90
+    if q.startswith(("Q4_K", "UD-Q4", "IQ4_XS", "Q4_0")):
+        return 85
+    if q == "Q8_0":
+        return 78
+    if q.startswith(("Q3_K_M", "Q3_K_L", "UD-Q3")):
+        return 62
+    if q.startswith(("Q3_", "IQ3_")):
+        return 54
+    if q in ("BF16", "F16", "F32"):
+        return 50
+    if q.startswith(("Q2_", "IQ2_", "IQ1_", "UD-IQ1", "UD-IQ2")):
+        return 30
+    return 60
+
+
+def recommend_gguf_file_index(
+    files: list[HFRepoFile],
+    gpu_total_mb: int | None,
+    gpu_free_mb: int | None = None,
+) -> int | None:
+    """Return index of the GGUF file that best balances quality, speed, and VRAM headroom."""
+    budget_mb = gpu_total_mb if (gpu_total_mb and gpu_total_mb > 0) else 8192
+    best_idx: int | None = None
+    best_score: float = -10_000.0
+
+    for idx, f in enumerate(files):
+        if f.is_mmproj or _is_auxiliary_model_filename(f.filename):
+            continue
+        if f.estimated_vram_mb > budget_mb:
+            continue
+
+        score = float(_quant_efficiency_score(f.quant_label))
+        free_ratio = (budget_mb - f.estimated_vram_mb) / float(budget_mb)
+        if free_ratio >= 0.28:
+            score += 20.0
+        elif free_ratio >= 0.18:
+            score += 10.0
+        elif free_ratio >= 0.08:
+            score -= 10.0
+        else:
+            score -= 35.0
+
+        if gpu_free_mb and gpu_free_mb > 0 and f.estimated_vram_mb <= gpu_free_mb:
+            score += 8.0
+
+        if score > best_score:
+            best_score = score
+            best_idx = idx
+
+    return best_idx
+
+
+def is_recommended_repo_for_gpu(model: HFModelSummary, gpu_total_mb: int | None) -> bool:
+    """Return True when a repository's parameter size hits the sweet spot for the detected GPU."""
+    if model.param_b is None or model.is_nsfw:
+        return False
+    p = model.param_b
+    if not gpu_total_mb or gpu_total_mb <= 0:
+        return 3.0 <= p <= 9.0
+    if gpu_total_mb < 6144:
+        return 1.5 <= p <= 4.5
+    if gpu_total_mb < 10240:
+        return 3.5 <= p <= 9.0
+    if gpu_total_mb < 14336:
+        return 7.0 <= p <= 14.5
+    if gpu_total_mb < 20480:
+        return 11.0 <= p <= 24.0
+    if gpu_total_mb < 30720:
+        return 14.0 <= p <= 35.0
+    return 24.0 <= p <= 75.0
