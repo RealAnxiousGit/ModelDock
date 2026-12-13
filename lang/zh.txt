@@ -650,3 +650,117 @@ Verifying token with Hugging Face...
 
 View on HF
 在 HF 上查看
+
+(0 = Disabled)
+(0 = 禁用)
+
+(0 = Unlimited)
+(0 = 无限制)
+
+AI Assistant Integration (MCP)
+AI 助手集成 (MCP)
+
+Author
+作者
+
+Automatic Updates
+自动更新
+
+Bandwidth & Speed Display
+带宽与速率显示
+
+Bandwidth limits must be numbers (0 or higher).
+带宽限制必须是大于或等于 0 的数字。
+
+Bits (Kbps, Mbps, Gbps)
+比特 (Kbps, Mbps, Gbps)
+
+Bytes (KB/s, MB/s, GB/s)
+字节 (KB/s, MB/s, GB/s)
+
+Custom Mirror URL must start with http:// or https://.
+自定义镜像 URL 必须以 http:// 或 https:// 开头。
+
+Custom Mirror URL:
+自定义镜像 URL:
+
+Detecting GPU...
+正在检测 GPU...
+
+Download Location
+下载位置
+
+Download Server
+下载服务器
+
+Download Server:
+下载服务器:
+
+GitHub Repository
+GitHub 仓库
+
+If speed stays below minimum for 10s, ModelDock reconnects automatically and falls back to official HF CDN if on a mirror.
+如果速度连续 10 秒低于最小值，ModelDock 将自动重连并在使用镜像时回退到官方 HF CDN。
+
+Interface & Language
+界面与语言
+
+Local Server Defaults
+本地服务器默认设置
+
+Maximum Bandwidth:
+最大带宽:
+
+Minimum Bandwidth:
+最小带宽:
+
+Minimum bandwidth cannot exceed maximum bandwidth.
+最小带宽不能超过最大带宽。
+
+Open download location upon download
+下载时打开保存位置选择窗口
+
+Server & AI
+服务器与 AI
+
+Show NSFW models
+显示 NSFW 模型
+
+Speed Display Unit:
+速率显示单位:
+
+Startup & System Tray
+启动与系统托盘
+
+Updates
+更新
+
+Web Interface
+Web 界面
+
+When enabled, prompts you to choose a folder before each download, defaulting to the folder above.
+启用后，每次下载前会弹出文件夹选择窗口，并默认定位到上方文件夹。
+
+Auto (Nearest HF CDN)
+自动 (最近的 HF CDN)
+
+US - Miami (Hugging Face CDN)
+美国 - 迈阿密 (HF CDN)
+
+US - New York (Hugging Face CDN)
+美国 - 纽约 (HF CDN)
+
+US - Los Angeles (Hugging Face CDN)
+美国 - 洛杉矶 (HF CDN)
+
+Europe - Frankfurt (Hugging Face CDN)
+欧洲 - 法兰克福 (HF CDN)
+
+Asia - Tokyo (Hugging Face CDN)
+亚洲 - 东京 (HF CDN)
+
+Asia - HF-Mirror (hf-mirror.com)
+亚洲 - HF-Mirror (hf-mirror.com)
+
+Custom Mirror URL
+自定义镜像 URL

@@ -650,3 +650,117 @@ Jeton Hugging Face ile doğrulanıyor...
 
 View on HF
 HF'de Görüntüle
+
+(0 = Disabled)
+(0 = Devre disi)
+
+(0 = Unlimited)
+(0 = Sinirsiz)
+
+AI Assistant Integration (MCP)
+Yapay Zeka Asistani Entegrasyonu (MCP)
+
+Author
+Yazar
+
+Automatic Updates
+Otomatik Guncellemeler
+
+Bandwidth & Speed Display
+Bant Genisligi ve Hiz Gorunumu
+
+Bandwidth limits must be numbers (0 or higher).
+Bant genisligi sinirlari sayi olmalidir (0 veya daha buyuk).
+
+Bits (Kbps, Mbps, Gbps)
+Bit (Kbps, Mbps, Gbps)
+
+Bytes (KB/s, MB/s, GB/s)
+Bayt (KB/s, MB/s, GB/s)
+
+Custom Mirror URL must start with http:// or https://.
+Ozel Yansi URL si http:// veya https:// ile baslamalidir.
+
+Custom Mirror URL:
+Ozel Yansi URL:
+
+Detecting GPU...
+GPU algilaniyor...
+
+Download Location
+Indirme Konumu
+
+Download Server
+Indirme Sunucusu
+
+Download Server:
+Indirme Sunucusu:
+
+GitHub Repository
+GitHub Deposu
+
+If speed stays below minimum for 10s, ModelDock reconnects automatically and falls back to official HF CDN if on a mirror.
+Hiz 10sn boyunca minimumun altinda kalirsa ModelDock yeniden baglanir ve yansida ise resmi HF CDN ye gecer.
+
+Interface & Language
+Arayuz ve Dil
+
+Local Server Defaults
+Yerel Sunucu Varsayilanlari
+
+Maximum Bandwidth:
+Maksimum Bant Genisligi:
+
+Minimum Bandwidth:
+Minimum Bant Genisligi:
+
+Minimum bandwidth cannot exceed maximum bandwidth.
+Minimum bant genisligi maksimumu asamaz.
+
+Open download location upon download
+Indirirken indirme konumunu ac
+
+Server & AI
+Sunucu ve Yapay Zeka
+
+Show NSFW models
+NSFW modelleri goster
+
+Speed Display Unit:
+Hiz Goruntuleme Birimi:
+
+Startup & System Tray
+Baslangic ve Sistem Tepsisi
+
+Updates
+Guncellemeler
+
+Web Interface
+Web Arayuzu
+
+When enabled, prompts you to choose a folder before each download, defaulting to the folder above.
+Etkinlestirildiginde her indirmeden once yukaridaki klasor varsayilan olarak bir klasor secmenizi ister.
+
+Auto (Nearest HF CDN)
+Otomatik (En Yakin HF CDN)
+
+US - Miami (Hugging Face CDN)
+ABD - Miami (HF CDN)
+
+US - New York (Hugging Face CDN)
+ABD - New York (HF CDN)
+
+US - Los Angeles (Hugging Face CDN)
+ABD - Los Angeles (HF CDN)
+
+Europe - Frankfurt (Hugging Face CDN)
+Avrupa - Frankfurt (HF CDN)
+
+Asia - Tokyo (Hugging Face CDN)
+Asya - Tokyo (HF CDN)
+
+Asia - HF-Mirror (hf-mirror.com)
+Asya - HF-Mirror (hf-mirror.com)
+
+Custom Mirror URL
+Ozel Yansi URL si

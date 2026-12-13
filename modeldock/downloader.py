@@ -16,7 +16,7 @@ from typing import Any, Callable
 
 from . import APP_NAME, APP_VERSION
 from .config import config_dir
-from .hf_api import _StripAuthRedirectHandler, resolve_hf_token
+from .hf_api import _StripAuthRedirectHandler, _is_hf_official_host, resolve_hf_token
 
 
 @dataclass
@@ -26,8 +26,10 @@ class DownloadTask:
     filename: str
     url: str
     dest_path: str
+    fallback_url: str = ""
     mmproj_url: str = ""
     mmproj_dest: str = ""
+    mmproj_fallback_url: str = ""
     bytes_downloaded: int = 0
     total_bytes: int = 0
     status: str = "paused"  # "downloading" | "paused" | "completed" | "cancelled" | "error"
@@ -60,6 +62,7 @@ class DownloadManager:
     """Thread-safe chunked HTTP Range downloader persisted across app restarts."""
 
     CHUNK_SIZE = 262144  # 256 KB chunks balance smooth telemetry with fast disk throughput.
+    MIN_BW_GRACE_SECONDS = 10.0
 
     def __init__(
         self,
@@ -75,7 +78,14 @@ class DownloadManager:
         self._cancel_flags: dict[str, threading.Event] = {}
         self._threads: dict[str, threading.Thread] = {}
         self._worker_locks: dict[str, threading.Lock] = {}
+        self._min_bw_mb_s: float = 0.0
+        self._max_bw_mb_s: float = 0.0
         self._load_state()
+
+    def set_bandwidth_limits(self, min_mb_s: float = 0.0, max_mb_s: float = 0.0) -> None:
+        with self._lock:
+            self._min_bw_mb_s = max(0.0, float(min_mb_s or 0.0))
+            self._max_bw_mb_s = max(0.0, float(max_mb_s or 0.0))
 
     def set_on_complete(self, callback: Callable[[DownloadTask], None] | None) -> None:
         self._on_complete = callback
@@ -117,12 +127,22 @@ class DownloadManager:
         url: str,
         dest_path: Path,
         total_bytes: int = 0,
+        fallback_url: str = "",
         mmproj_url: str = "",
         mmproj_dest: Path | None = None,
+        mmproj_fallback_url: str = "",
         token: str = "",
     ) -> DownloadTask:
         dest_str = str(dest_path)
         with self._lock:
+            stale_ids = [
+                tid
+                for tid, existing in self._tasks.items()
+                if existing.dest_path == dest_str and existing.status == "cancelled"
+            ]
+            for tid in stale_ids:
+                self._tasks.pop(tid, None)
+
             for existing in self._tasks.values():
                 if existing.dest_path == dest_str and existing.status in ("downloading", "paused", "error"):
                     self.resume(existing.task_id, token=token)
@@ -134,8 +154,10 @@ class DownloadManager:
                 filename=Path(filename).name,
                 url=url,
                 dest_path=dest_str,
+                fallback_url=fallback_url,
                 mmproj_url=mmproj_url,
                 mmproj_dest=str(mmproj_dest) if mmproj_dest else "",
+                mmproj_fallback_url=mmproj_fallback_url,
                 total_bytes=max(0, total_bytes),
                 status="downloading",
             )
@@ -144,7 +166,7 @@ class DownloadManager:
             self._spawn_worker_locked(task.task_id, token=token)
             return DownloadTask(**task.to_dict())
 
-    def pause(self, task_id: str) -> None:
+    def pause(self, task_id: str, wait: bool = True) -> None:
         thread_to_wait: threading.Thread | None = None
         with self._lock:
             ev = self._pause_flags.get(task_id)
@@ -158,7 +180,7 @@ class DownloadManager:
                 task.disk_mb_s = 0.0
                 task.eta_seconds = None
                 self._save_state_locked()
-        if thread_to_wait and thread_to_wait.is_alive() and threading.current_thread() is not thread_to_wait:
+        if wait and thread_to_wait and thread_to_wait.is_alive() and threading.current_thread() is not thread_to_wait:
             thread_to_wait.join(timeout=2.5)
 
     def pause_all(self) -> None:
@@ -186,14 +208,15 @@ class DownloadManager:
             if not task or task.status == "completed":
                 return
             t_old = self._threads.get(task_id)
-            if t_old and t_old.is_alive():
+            old_pause = self._pause_flags.get(task_id)
+            if t_old and t_old.is_alive() and not (old_pause and old_pause.is_set()):
                 return
             task.status = "downloading"
             task.error = ""
             self._save_state_locked()
             self._spawn_worker_locked(task_id, token=token)
 
-    def cancel(self, task_id: str, delete_part: bool = True) -> None:
+    def cancel(self, task_id: str, delete_part: bool = True, wait: bool = True) -> None:
         dest = ""
         mm_dest = ""
         with self._lock:
@@ -212,6 +235,21 @@ class DownloadManager:
             self._save_state_locked()
 
         t_old = self._threads.get(task_id)
+        if not wait:
+            if delete_part:
+                def _cleanup() -> None:
+                    if t_old and t_old.is_alive():
+                        t_old.join(timeout=2.0)
+                    for candidate in (Path(dest + ".part"), Path(mm_dest + ".part") if mm_dest else None):
+                        if candidate and candidate.is_file():
+                            try:
+                                candidate.unlink()
+                            except OSError:
+                                pass
+
+                threading.Thread(target=_cleanup, daemon=True).start()
+            return
+
         if t_old and t_old.is_alive() and threading.current_thread() is not t_old:
             t_old.join(timeout=2.0)
 
@@ -253,25 +291,33 @@ class DownloadManager:
         pause_ev: threading.Event,
         cancel_ev: threading.Event,
         track_main_progress: bool,
+        fallback_url: str = "",
+        expected_total: int = 0,
     ) -> str:
         """Download or resume one file. Returns 'completed' | 'paused' | 'cancelled'."""
         dest.parent.mkdir(parents=True, exist_ok=True)
         part_path = Path(str(dest) + ".part")
         if dest.is_file() and not part_path.is_file() and dest.stat().st_size > 0:
-            if track_main_progress:
-                with self._lock:
-                    t = self._tasks.get(task_id)
-                    if t:
-                        t.bytes_downloaded = dest.stat().st_size
-                        if t.total_bytes == 0:
-                            t.total_bytes = t.bytes_downloaded
-            return "completed"
+            actual = dest.stat().st_size
+            if expected_total <= 0 or actual == expected_total:
+                if track_main_progress:
+                    with self._lock:
+                        t = self._tasks.get(task_id)
+                        if t:
+                            t.bytes_downloaded = actual
+                            if t.total_bytes == 0:
+                                t.total_bytes = actual
+                return "completed"
 
         opener = urllib.request.build_opener(_StripAuthRedirectHandler())
         tok = resolve_hf_token(token)
+        active_url = url
 
         retries = 0
         max_retries = 3
+        slow_reconnects = 0
+        max_slow_reconnects = 3
+        stale_416_retried = False
         while True:
             if cancel_ev.is_set():
                 return "cancelled"
@@ -280,12 +326,13 @@ class DownloadManager:
 
             existing = part_path.stat().st_size if part_path.is_file() else 0
             headers = {"User-Agent": f"{APP_NAME}/{APP_VERSION}"}
-            if tok:
+            if tok and _is_hf_official_host(active_url):
                 headers["Authorization"] = f"Bearer {tok}"
             if existing > 0:
                 headers["Range"] = f"bytes={existing}-"
 
-            req = urllib.request.Request(url, headers=headers)
+            req = urllib.request.Request(active_url, headers=headers)
+            slow_reconnect = False
             try:
                 with opener.open(req, timeout=20) as resp:
                     status_code = getattr(resp, "status", 200)
@@ -313,12 +360,16 @@ class DownloadManager:
                                 t.bytes_downloaded = existing
                                 if total_size > 0:
                                     t.total_bytes = total_size
+                                expected_total = max(expected_total, total_size)
 
                     downloaded = existing
                     win_bytes = 0
                     win_net_start = time.monotonic()
                     win_disk_time = 0.0
                     last_save = time.monotonic()
+                    throttle_bytes = 0
+                    throttle_start = time.monotonic()
+                    below_min_since: float | None = None
 
                     with part_path.open(mode) as fh:
                         if status_code == 206 and mode == "r+b":
@@ -330,9 +381,15 @@ class DownloadManager:
                             if pause_ev.is_set():
                                 return "paused"
 
-                            t_read0 = time.monotonic()
-                            chunk = resp.read(self.CHUNK_SIZE)
-                            t_read1 = time.monotonic()
+                            with self._lock:
+                                min_bw = self._min_bw_mb_s
+                                max_bw = self._max_bw_mb_s
+
+                            read_size = self.CHUNK_SIZE
+                            if max_bw > 0:
+                                read_size = min(self.CHUNK_SIZE, max(8192, int(max_bw * 1024 * 1024 / 6)))
+
+                            chunk = resp.read(read_size)
                             if not chunk:
                                 break
 
@@ -346,10 +403,32 @@ class DownloadManager:
                             win_bytes += n
                             win_disk_time += max(1e-6, t_disk1 - t_disk0)
 
+                            if max_bw > 0:
+                                throttle_bytes += n
+                                cap_bps = max_bw * 1024 * 1024
+                                needed = throttle_bytes / cap_bps
+                                elapsed_t = time.monotonic() - throttle_start
+                                if needed > elapsed_t:
+                                    remain = needed - elapsed_t
+                                    while remain > 0:
+                                        if cancel_ev.is_set():
+                                            return "cancelled"
+                                        if pause_ev.is_set():
+                                            return "paused"
+                                        step_s = min(0.05, remain)
+                                        time.sleep(step_s)
+                                        remain -= step_s
+                                if elapsed_t >= 2.0:
+                                    throttle_bytes = 0
+                                    throttle_start = time.monotonic()
+                            else:
+                                throttle_bytes = 0
+                                throttle_start = time.monotonic()
+
                             if track_main_progress:
-                                now = t_disk1
+                                now = time.monotonic()
                                 net_elapsed = max(1e-6, now - win_net_start)
-                                if net_elapsed >= 0.35 or win_bytes >= self.CHUNK_SIZE * 4:
+                                if net_elapsed >= 0.35 or win_bytes >= read_size * 4:
                                     net_mb_s = (win_bytes / (1024 * 1024)) / net_elapsed
                                     disk_mb_s = (win_bytes / (1024 * 1024)) / max(1e-5, win_disk_time)
                                     eta: int | None = None
@@ -370,11 +449,30 @@ class DownloadManager:
                                     win_bytes = 0
                                     win_net_start = now
                                     win_disk_time = 0.0
+
+                                    bw_check_active = min_bw > 0 and (max_bw <= 0 or min_bw <= max_bw)
+                                    if bw_check_active and net_mb_s < min_bw:
+                                        if below_min_since is None:
+                                            below_min_since = now
+                                        elif (now - below_min_since) >= self.MIN_BW_GRACE_SECONDS and slow_reconnects < max_slow_reconnects:
+                                            slow_reconnects += 1
+                                            below_min_since = None
+                                            if fallback_url and active_url != fallback_url:
+                                                active_url = fallback_url
+                                            slow_reconnect = True
+                                            with self._lock:
+                                                self._save_state_locked()
+                                            break
+                                    else:
+                                        below_min_since = None
                                 else:
                                     with self._lock:
                                         t = self._tasks.get(task_id)
                                         if t:
                                             t.bytes_downloaded = downloaded
+
+                if slow_reconnect:
+                    continue
 
                 if part_path.is_file():
                     part_path.replace(dest)
@@ -389,8 +487,25 @@ class DownloadManager:
 
             except urllib.error.HTTPError as exc:
                 if exc.code == 416 and part_path.is_file():
-                    part_path.replace(dest)
-                    return "completed"
+                    part_size = part_path.stat().st_size
+                    if expected_total > 0 and part_size == expected_total:
+                        try:
+                            exc.close()
+                        except Exception:
+                            pass
+                        part_path.replace(dest)
+                        return "completed"
+                    if not stale_416_retried:
+                        stale_416_retried = True
+                        try:
+                            exc.close()
+                        except Exception:
+                            pass
+                        try:
+                            part_path.unlink()
+                        except OSError:
+                            pass
+                        continue
                 raise
             except (urllib.error.URLError, socket.timeout, TimeoutError, ConnectionError, OSError) as exc:
                 if cancel_ev.is_set():
@@ -426,6 +541,8 @@ class DownloadManager:
                     pause_ev=pause_ev,
                     cancel_ev=cancel_ev,
                     track_main_progress=True,
+                    fallback_url=task_snapshot.fallback_url,
+                    expected_total=task_snapshot.total_bytes,
                 )
                 if outcome == "completed" and task_snapshot.mmproj_url and task_snapshot.mmproj_dest:
                     outcome = self._stream_file(
@@ -436,6 +553,7 @@ class DownloadManager:
                         pause_ev=pause_ev,
                         cancel_ev=cancel_ev,
                         track_main_progress=False,
+                        fallback_url=task_snapshot.mmproj_fallback_url,
                     )
 
                 completed_task: DownloadTask | None = None

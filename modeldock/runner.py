@@ -371,6 +371,13 @@ def open_web_gui(settings: AppSettings, model: ModelEntry | None = None) -> None
                 creationflags=CREATE_NEW_PROCESS_GROUP | DETACHED_PROCESS | CREATE_NO_WINDOW,
             )
             return
+        if target_path.name.lower() in {"open-webui.exe", "open-webui"}:
+            subprocess.Popen(
+                [str(target_path), "serve"],
+                cwd=str(target_path.parent),
+                creationflags=CREATE_NEW_PROCESS_GROUP | DETACHED_PROCESS | CREATE_NO_WINDOW,
+            )
+            return
         subprocess.Popen(
             [str(target_path)],
             cwd=str(target_path.parent),

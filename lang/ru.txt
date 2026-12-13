@@ -650,3 +650,117 @@ Verifying token with Hugging Face...
 
 View on HF
 Открыть на HF
+
+(0 = Disabled)
+(0 = Отключено)
+
+(0 = Unlimited)
+(0 = Без ограничений)
+
+AI Assistant Integration (MCP)
+Интеграция с ИИ-ассистентом (MCP)
+
+Author
+Автор
+
+Automatic Updates
+Автоматические обновления
+
+Bandwidth & Speed Display
+Пропускная способность и отображение
+
+Bandwidth limits must be numbers (0 or higher).
+Ограничения скорости должны быть числами (0 или больше).
+
+Bits (Kbps, Mbps, Gbps)
+Биты (Kbps, Mbps, Gbps)
+
+Bytes (KB/s, MB/s, GB/s)
+Байты (KB/s, MB/s, GB/s)
+
+Custom Mirror URL must start with http:// or https://.
+URL пользовательского зеркала должен начинаться с http:// или https://.
+
+Custom Mirror URL:
+URL зеркала:
+
+Detecting GPU...
+Определение GPU...
+
+Download Location
+Расположение загрузок
+
+Download Server
+Сервер загрузки
+
+Download Server:
+Сервер загрузки:
+
+GitHub Repository
+Репозиторий GitHub
+
+If speed stays below minimum for 10s, ModelDock reconnects automatically and falls back to official HF CDN if on a mirror.
+Если скорость ниже минимума более 10 сек, ModelDock переподключится и перейдет на официальный CDN HF.
+
+Interface & Language
+Интерфейс и язык
+
+Local Server Defaults
+Параметры локального сервера
+
+Maximum Bandwidth:
+Макс. пропускная способность:
+
+Minimum Bandwidth:
+Мин. пропускная способность:
+
+Minimum bandwidth cannot exceed maximum bandwidth.
+Минимальная скорость не может превышать максимальную.
+
+Open download location upon download
+Запрашивать папку при загрузке
+
+Server & AI
+Сервер и ИИ
+
+Show NSFW models
+Показывать NSFW-модели
+
+Speed Display Unit:
+Единица скорости:
+
+Startup & System Tray
+Автозапуск и системный трей
+
+Updates
+Обновления
+
+Web Interface
+Веб-интерфейс
+
+When enabled, prompts you to choose a folder before each download, defaulting to the folder above.
+Если включено, перед загрузкой открывается выбор папки с путем по умолчанию выше.
+
+Auto (Nearest HF CDN)
+Авто (ближайший CDN HF)
+
+US - Miami (Hugging Face CDN)
+США - Майами (HF CDN)
+
+US - New York (Hugging Face CDN)
+США - Нью-Йорк (HF CDN)
+
+US - Los Angeles (Hugging Face CDN)
+США - Лос-Анджелес (HF CDN)
+
+Europe - Frankfurt (Hugging Face CDN)
+Европа - Франкфурт (HF CDN)
+
+Asia - Tokyo (Hugging Face CDN)
+Азия - Токио (HF CDN)
+
+Asia - HF-Mirror (hf-mirror.com)
+Азия - HF-Mirror (hf-mirror.com)
+
+Custom Mirror URL
+Пользовательское зеркало

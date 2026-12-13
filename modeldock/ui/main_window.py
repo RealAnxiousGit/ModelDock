@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import threading
 import tkinter as tk
+import uuid
 from pathlib import Path
 from tkinter import ttk
 
@@ -17,7 +18,7 @@ from ..config import (
     save_config,
     scan_additional_gguf_models,
 )
-from ..downloader import DownloadManager
+from ..downloader import DownloadManager, DownloadTask
 from ..i18n import from_code, set_language, system_default, tr, trf
 from ..runner import (
     RunningState,
@@ -75,7 +76,13 @@ class MainWindow(tk.Tk):
         self._poll_job: str | None = None
         self._context_popup: FadePopupMenu | None = None
         self.menubar_frame: FadeMenuBar | None = None
-        self._downloader = DownloadManager()
+        self._downloader = DownloadManager(on_complete=self._on_download_completed_bg)
+        self._downloader.set_bandwidth_limits(
+            self.cfg.settings.download_min_bandwidth_mb_s,
+            self.cfg.settings.download_max_bandwidth_mb_s,
+        )
+        self._dialogs: dict[str, tk.Toplevel] = {}
+        self._status_refresh_inflight = False
         self._tray: NativeTrayIcon | None = None
         self._in_tray = False
         self._tray_hint_shown = False
@@ -451,28 +458,99 @@ class MainWindow(tk.Tk):
             self._refresh_status_async()
         self._schedule_poll()
 
+    def _owner_hwnd(self) -> int:
+        try:
+            return self.winfo_id() if self.winfo_viewable() else 0
+        except Exception:
+            return 0
+
+    def _focus_existing_dialog(self, key: str) -> bool:
+        win = self._dialogs.get(key)
+        if win is not None and win.winfo_exists():
+            try:
+                win.deiconify()
+                win.lift()
+                win.focus_force()
+            except Exception:
+                pass
+            return True
+        self._dialogs.pop(key, None)
+        return False
+
+    def _safe_after(self, fn) -> None:
+        try:
+            self.after(0, fn)
+        except (RuntimeError, tk.TclError):
+            pass
+
+    def _on_download_completed_bg(self, task: DownloadTask) -> None:
+        self._safe_after(lambda t=task: self._install_downloaded_model(t))
+
+    def _install_downloaded_model(self, task: DownloadTask) -> None:
+        if not self.winfo_exists():
+            return
+        dest = Path(task.dest_path)
+        if dest.is_file():
+            norm_dest = str(dest.resolve()).lower()
+            already = any(str(Path(m.path).resolve()).lower() == norm_dest for m in self.cfg.models if m.path)
+            if not already:
+                has_mmproj = bool(task.mmproj_dest and Path(task.mmproj_dest).is_file())
+                entry = ModelEntry(
+                    id=str(uuid.uuid4()),
+                    name=dest.stem,
+                    kind="llama-cpp",
+                    path=str(dest),
+                    mmproj_path=task.mmproj_dest if has_mmproj else "",
+                    default_context=32768,
+                    n_gpu_layers=99,
+                    low_vram_layers=22,
+                    flash_attn=True,
+                    cache_type_k="q8_0",
+                    cache_type_v="q8_0",
+                    use_vision=has_mmproj,
+                    use_mtp=False,
+                    port=self.cfg.settings.default_port,
+                )
+                self.cfg.models.append(entry)
+                self.cfg.settings.last_selected_model_id = entry.id
+                save_config(self.cfg)
+                self._populate_models()
+                self._sync_controls_from_model()
+                self._refresh_status_async()
+                if self._tray and self._tray.active:
+                    self._tray.notify(APP_NAME, trf("Installed model: {0}", entry.name))
+        hub = self._dialogs.get("model_hub")
+        if hub is not None and hub.winfo_exists() and hasattr(hub, "lbl_status"):
+            hub.lbl_status.configure(text=trf("Installed model: {0}", dest.stem))
+
     def _refresh_status_async(self) -> None:
+        if self._status_refresh_inflight:
+            return
+        self._status_refresh_inflight = True
         model = self._selected_model()
         ctx_tokens = self._selected_context_tokens()
         low_vram = self.var_low_vram.get()
 
         def worker() -> None:
-            running = read_running_state(self.cfg.settings)
-            gpu = query_gpu_stats()
-            ctx_usage = None
-            if running.running and running.kind == "llama-cpp":
-                ctx_usage = query_llama_context_usage_url(running.endpoint)
-            indicator = compute_status_indicator(
-                gpu=gpu,
-                model=model,
-                context_tokens=ctx_tokens,
-                low_vram_mode=low_vram,
-                safety_buffer_mb=self.cfg.settings.vram_safety_buffer_mb,
-                is_running=running.running,
-                context_usage=ctx_usage,
-                context_warn_ratio=self.cfg.settings.context_warn_ratio,
-            )
-            self.after(0, lambda: self._apply_status(running, indicator))
+            try:
+                running = read_running_state(self.cfg.settings)
+                gpu = query_gpu_stats()
+                ctx_usage = None
+                if running.running and running.kind == "llama-cpp":
+                    ctx_usage = query_llama_context_usage_url(running.endpoint)
+                indicator = compute_status_indicator(
+                    gpu=gpu,
+                    model=model,
+                    context_tokens=ctx_tokens,
+                    low_vram_mode=low_vram,
+                    safety_buffer_mb=self.cfg.settings.vram_safety_buffer_mb,
+                    is_running=running.running,
+                    context_usage=ctx_usage,
+                    context_warn_ratio=self.cfg.settings.context_warn_ratio,
+                )
+                self._safe_after(lambda: self._apply_status(running, indicator))
+            except Exception:
+                self._safe_after(lambda: setattr(self, "_status_refresh_inflight", False))
 
         threading.Thread(target=worker, daemon=True).start()
 
@@ -490,6 +568,7 @@ class MainWindow(tk.Tk):
         return known.get(indicator.headline, indicator.headline)
 
     def _apply_status(self, running: RunningState, indicator) -> None:
+        self._status_refresh_inflight = False
         if not self.winfo_exists():
             return
         changed_running = running.running != self._running.running or running.model_id != self._running.model_id
@@ -522,7 +601,7 @@ class MainWindow(tk.Tk):
     def _do_start(self) -> None:
         model = self._selected_model()
         if not model:
-            message_box(APP_NAME, tr("Select or import a model first."), MB_OK | MB_ICONINFORMATION, self.winfo_id())
+            message_box(APP_NAME, tr("Select or import a model first."), MB_OK | MB_ICONINFORMATION, self._owner_hwnd())
             return
 
         ctx_tokens = self._selected_context_tokens()
@@ -565,7 +644,7 @@ class MainWindow(tk.Tk):
         if new_state is not None:
             self._running = new_state
         if error:
-            message_box(APP_NAME, error, MB_OK | MB_ICONERROR, self.winfo_id())
+            message_box(APP_NAME, error, MB_OK | MB_ICONERROR, self._owner_hwnd())
         self._populate_models()
         self._refresh_status_async()
 
@@ -603,16 +682,9 @@ class MainWindow(tk.Tk):
         ModelEditorDialog(self, self.cfg.settings.default_port, existing=None, on_save=on_save)
 
     def _open_model_hub(self) -> None:
-        def on_installed(entry: ModelEntry) -> None:
-            self.cfg.settings.last_selected_model_id = entry.id
-            save_config(self.cfg)
-            self._populate_models()
-            self._sync_controls_from_model()
-            self._refresh_status_async()
-            if self._tray and self._tray.active:
-                self._tray.notify(APP_NAME, trf("Installed model: {0}", entry.name))
-
-        ModelHubDialog(self, self.cfg, self._downloader, on_model_installed=on_installed)
+        if self._focus_existing_dialog("model_hub"):
+            return
+        self._dialogs["model_hub"] = ModelHubDialog(self, self.cfg, self._downloader)
 
     def _open_model_settings(self) -> None:
         model = self._selected_model()
@@ -654,8 +726,15 @@ class MainWindow(tk.Tk):
         self._refresh_status_async()
 
     def _open_preferences(self) -> None:
+        if self._focus_existing_dialog("preferences"):
+            return
+
         def on_applied(lang_changed: bool) -> None:
             save_config(self.cfg)
+            self._downloader.set_bandwidth_limits(
+                self.cfg.settings.download_min_bandwidth_mb_s,
+                self.cfg.settings.download_max_bandwidth_mb_s,
+            )
             if lang_changed:
                 self._apply_configured_language()
                 self._build_menu()
@@ -665,26 +744,40 @@ class MainWindow(tk.Tk):
             self._refresh_status_async()
 
         def on_update(res) -> None:
-            handle_update_ui(self, res, self.cfg.settings.github_token, silent_if_up_to_date=False)
+            handle_update_ui(
+                self,
+                res,
+                self.cfg.settings.github_token,
+                silent_if_up_to_date=False,
+                on_restart_exit=lambda: self._exit_app(immediate=True),
+            )
 
-        PreferencesDialog(self, self.cfg, on_applied=on_applied, on_trigger_update=on_update)
+        self._dialogs["preferences"] = PreferencesDialog(self, self.cfg, on_applied=on_applied, on_trigger_update=on_update)
 
     def _open_web_ui(self) -> None:
         try:
             open_web_gui(self.cfg.settings, self._selected_model())
         except Exception as exc:
-            message_box(APP_NAME, str(exc), MB_OK | MB_ICONERROR, self.winfo_id())
+            message_box(APP_NAME, str(exc), MB_OK | MB_ICONERROR, self._owner_hwnd())
 
     def _open_agent_import(self) -> None:
-        AgentImportDialog(self, Path(self.cfg.settings.sync_root))
+        if self._focus_existing_dialog("agent_import"):
+            return
+        self._dialogs["agent_import"] = AgentImportDialog(self, Path(self.cfg.settings.sync_root))
 
     def _open_logs(self) -> None:
-        TextViewerDialog(self, tr("Server Logs"), format_server_logs, refreshable=True, width=700, height=440)
+        if self._focus_existing_dialog("logs"):
+            return
+        self._dialogs["logs"] = TextViewerDialog(self, tr("Server Logs"), format_server_logs, refreshable=True, width=700, height=440)
 
     def _open_gpu_monitor(self) -> None:
-        TextViewerDialog(self, tr("GPU / VRAM Usage"), format_gpu_report, refreshable=True, width=460, height=260)
+        if self._focus_existing_dialog("gpu"):
+            return
+        self._dialogs["gpu"] = TextViewerDialog(self, tr("GPU / VRAM Usage"), format_gpu_report, refreshable=True, width=460, height=260)
 
     def _open_quickstart(self) -> None:
+        if self._focus_existing_dialog("quickstart"):
+            return
         lines = [
             tr("Quick-Start Guide"),
             "",
@@ -697,9 +790,11 @@ class MainWindow(tk.Tk):
             tr("7. Open Tools -> Preferences and click Copy MCP Server Configuration to connect ModelDock-Tools to an AI assistant."),
         ]
         guide = "\n".join(lines)
-        TextViewerDialog(self, tr("Quick-Start Guide"), lambda: guide, refreshable=False, width=610, height=370)
+        self._dialogs["quickstart"] = TextViewerDialog(self, tr("Quick-Start Guide"), lambda: guide, refreshable=False, width=610, height=370)
 
     def _open_about(self) -> None:
+        if self._focus_existing_dialog("about"):
+            return
         lines = [
             f"{APP_NAME} v{APP_VERSION}",
             "",
@@ -710,12 +805,21 @@ class MainWindow(tk.Tk):
             trf("Repository: {0}", self.cfg.settings.github_repo),
         ]
         about = "\n".join(lines)
-        TextViewerDialog(self, trf("About {0}", APP_NAME), lambda: about, refreshable=False, width=480, height=240)
+        self._dialogs["about"] = TextViewerDialog(self, trf("About {0}", APP_NAME), lambda: about, refreshable=False, width=480, height=240)
 
     def _manual_update_check(self) -> None:
         def worker() -> None:
             res = check_for_updates(self.cfg.settings.github_repo, self.cfg.settings.github_token)
-            self.after(0, lambda: handle_update_ui(self, res, self.cfg.settings.github_token, silent_if_up_to_date=False))
+            self.after(
+                0,
+                lambda: handle_update_ui(
+                    self,
+                    res,
+                    self.cfg.settings.github_token,
+                    silent_if_up_to_date=False,
+                    on_restart_exit=lambda: self._exit_app(immediate=True),
+                ),
+            )
 
         threading.Thread(target=worker, daemon=True).start()
 
@@ -723,7 +827,16 @@ class MainWindow(tk.Tk):
         def worker() -> None:
             res = check_for_updates(self.cfg.settings.github_repo, self.cfg.settings.github_token)
             if res.status == "update_available":
-                self.after(0, lambda: handle_update_ui(self, res, self.cfg.settings.github_token, silent_if_up_to_date=True))
+                self.after(
+                    0,
+                    lambda: handle_update_ui(
+                        self,
+                        res,
+                        self.cfg.settings.github_token,
+                        silent_if_up_to_date=True,
+                        on_restart_exit=lambda: self._exit_app(immediate=True),
+                    ),
+                )
 
         threading.Thread(target=worker, daemon=True).start()
 
@@ -738,21 +851,23 @@ class MainWindow(tk.Tk):
         elif cmd == "open_webui":
             self._open_web_ui()
         elif cmd == "download_models":
-            self._show_from_tray()
             self._open_model_hub()
         elif cmd == "check_updates":
             self._manual_update_check()
         elif cmd == "preferences":
-            self._show_from_tray()
             self._open_preferences()
         elif cmd == "about":
-            self._show_from_tray()
             self._open_about()
         elif cmd == "exit":
             self._exit_app()
 
     def _show_from_tray(self) -> None:
+        already_visible = not self._in_tray and self.winfo_viewable()
         self._in_tray = False
+        if already_visible:
+            self.lift()
+            self.focus_force()
+            return
         try:
             self.attributes("-alpha", 0.0)
         except Exception:
@@ -781,7 +896,7 @@ class MainWindow(tk.Tk):
             return
         self._exit_app()
 
-    def _exit_app(self) -> None:
+    def _exit_app(self, immediate: bool = False) -> None:
         self._quitting = True
         self._close_popups()
         if self._poll_job is not None:
@@ -798,4 +913,10 @@ class MainWindow(tk.Tk):
             save_config(self.cfg)
         except OSError:
             pass
-        fade_out_and_destroy(self, duration_ms=115)
+        if immediate or self._in_tray:
+            try:
+                self.destroy()
+            except Exception:
+                pass
+        else:
+            fade_out_and_destroy(self, duration_ms=115)

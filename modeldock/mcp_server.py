@@ -395,6 +395,7 @@ def dispatch_tool(name: str, args: dict[str, Any], config_path: Path | None = No
     if name == "modeldock_get_preferences":
         data = cfg.settings.to_dict()
         data["github_token"] = "***" if data.get("github_token") else ""
+        data["hf_token"] = "***" if data.get("hf_token") else ""
         return data
 
     if name == "modeldock_update_preferences":
@@ -421,6 +422,7 @@ def dispatch_tool(name: str, args: dict[str, Any], config_path: Path | None = No
         save_config(cfg, config_path)
         data = cfg.settings.to_dict()
         data["github_token"] = "***" if data.get("github_token") else ""
+        data["hf_token"] = "***" if data.get("hf_token") else ""
         return {"updated_fields": changed, "preferences": data}
 
     if name == "modeldock_optimize_for_gpu":

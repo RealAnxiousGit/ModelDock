@@ -13,7 +13,7 @@ from typing import Callable
 from .. import APP_NAME, APP_VERSION
 from ..agent_importer import AGENT_SOURCES, DiscoveredAsset, import_assets, scan_agent_assets
 from ..config import AppConfig, CONTEXT_OPTIONS, KV_CACHE_TYPES, MODEL_KINDS, ModelEntry, default_downloads_dir
-from ..hf_api import verify_hf_token
+from ..hf_api import DOWNLOAD_SERVERS, verify_hf_token
 from ..i18n import ALL_LANGS, from_code, system_default, tr, trf
 from ..mcp_server import MCP_SERVER_NAME, build_mcp_config_json
 from ..runner import log_files
@@ -32,11 +32,20 @@ from .icons import asset_icon_path
 from .motion import apply_win11_chrome, fade_in_window, fade_out_and_destroy
 
 
-def _apply_dialog_chrome(win: tk.Toplevel, parent: tk.Misc, title: str, width: int, height: int) -> None:
+def _apply_dialog_chrome(
+    win: tk.Toplevel,
+    parent: tk.Misc,
+    title: str,
+    width: int,
+    height: int,
+    standalone: bool | None = None,
+) -> None:
     win.withdraw()
     win.title(title)
-    win.transient(parent)
-    win.grab_set()
+    is_standalone = (not parent.winfo_viewable()) if standalone is None else standalone
+    if not is_standalone:
+        win.transient(parent)
+        win.grab_set()
     win.resizable(True, True)
     ico = asset_icon_path()
     if ico.is_file():
@@ -45,8 +54,16 @@ def _apply_dialog_chrome(win: tk.Toplevel, parent: tk.Misc, title: str, width: i
         except Exception:
             pass
     win.update_idletasks()
-    px = parent.winfo_rootx() + max(20, (parent.winfo_width() - width) // 2)
-    py = parent.winfo_rooty() + max(20, (parent.winfo_height() - height) // 2)
+    sw = max(width + 40, win.winfo_screenwidth())
+    sh = max(height + 40, win.winfo_screenheight())
+    if is_standalone:
+        px = max(20, (sw - width) // 2)
+        py = max(20, (sh - height) // 2)
+    else:
+        raw_x = parent.winfo_rootx() + (parent.winfo_width() - width) // 2
+        raw_y = parent.winfo_rooty() + (parent.winfo_height() - height) // 2
+        px = max(20, min(raw_x, sw - width - 20))
+        py = max(20, min(raw_y, sh - height - 20))
     win.geometry(f"{width}x{height}+{px}+{py}")
     close_fn = lambda _e=None: fade_out_and_destroy(win, duration_ms=105)
     win.bind("<Escape>", close_fn)
@@ -60,7 +77,8 @@ def _reveal_dialog(win: tk.Toplevel) -> None:
     except Exception:
         pass
     win.deiconify()
-    win.focus_set()
+    win.lift()
+    win.focus_force()
     fade_in_window(win, duration_ms=155)
 
 
@@ -353,8 +371,24 @@ class ModelEditorDialog(tk.Toplevel):
         fade_out_and_destroy(self, 105)
 
 
+def _format_bw_value(mb_s: float, unit: str) -> str:
+    val = mb_s * 8.0 if unit == "bits" else mb_s
+    if val <= 0:
+        return "0"
+    if abs(val - round(val)) < 1e-6:
+        return str(int(round(val)))
+    return f"{val:.2f}".rstrip("0").rstrip(".")
+
+
+def _safe_after(win: tk.Misc, fn) -> None:
+    try:
+        win.after(0, fn)
+    except (RuntimeError, tk.TclError):
+        pass
+
+
 class PreferencesDialog(tk.Toplevel):
-    """Native Win32 Preferences dialog (Language, Boot, Updates, Preferred GUI, Server Defaults)."""
+    """Native Win32 Preferences dialog organized into General, Downloads, Server & AI, and Updates."""
 
     def __init__(
         self,
@@ -367,7 +401,8 @@ class PreferencesDialog(tk.Toplevel):
         self._cfg = cfg
         self._on_applied = on_applied
         self._on_trigger_update = on_trigger_update
-        _apply_dialog_chrome(self, parent, tr("Preferences"), 580, 595)
+        _apply_dialog_chrome(self, parent, tr("Preferences"), 610, 545)
+        self.minsize(560, 490)
 
         s = cfg.settings
         lang_labels = [tr("System Default")] + [l.native_name for l in ALL_LANGS]
@@ -378,14 +413,35 @@ class PreferencesDialog(tk.Toplevel):
             if matched:
                 current_lang_label = matched.native_name
 
+        self._server_label_to_key = {tr(label): key for key, label, _url in DOWNLOAD_SERVERS}
+        self._server_key_to_label = {key: tr(label) for key, label, _url in DOWNLOAD_SERVERS}
+        server_labels = [tr(label) for _key, label, _url in DOWNLOAD_SERVERS]
+        current_server_label = self._server_key_to_label.get(s.download_server, server_labels[0])
+
+        self._rate_unit_labels = {
+            "bytes": tr("Bytes (KB/s, MB/s, GB/s)"),
+            "bits": tr("Bits (Kbps, Mbps, Gbps)"),
+        }
+        self._rate_label_to_key = {v: k for k, v in self._rate_unit_labels.items()}
+        current_unit_key = "bits" if s.download_rate_unit == "bits" else "bytes"
+        self._active_rate_unit = current_unit_key
+
         self.var_lang = tk.StringVar(value=current_lang_label)
-        self.var_boot = tk.BooleanVar(value=is_startup_enabled() or s.start_on_boot)
+        self.var_boot = tk.BooleanVar(value=is_startup_enabled())
         self.var_start_min = tk.BooleanVar(value=s.start_minimized)
         self.var_min_tray = tk.BooleanVar(value=s.minimize_to_tray)
         self.var_auto_update = tk.BooleanVar(value=s.check_updates_on_startup)
         self.var_gui_path = tk.StringVar(value=s.preferred_gui)
         self.var_gui_url = tk.StringVar(value=s.preferred_gui_url)
+
         self.var_dl_dir = tk.StringVar(value=s.downloads_dir or str(default_downloads_dir()))
+        self.var_prompt_dl_loc = tk.BooleanVar(value=s.prompt_download_location)
+        self.var_dl_server = tk.StringVar(value=current_server_label)
+        self.var_custom_mirror = tk.StringVar(value=s.custom_download_mirror)
+        self.var_rate_unit = tk.StringVar(value=self._rate_unit_labels[current_unit_key])
+        self.var_min_bw = tk.StringVar(value=_format_bw_value(s.download_min_bandwidth_mb_s, current_unit_key))
+        self.var_max_bw = tk.StringVar(value=_format_bw_value(s.download_max_bandwidth_mb_s, current_unit_key))
+
         self.var_llama_exe = tk.StringVar(value=s.llama_server_path)
         self.var_host = tk.StringVar(value=s.default_host)
         self.var_port = tk.StringVar(value=str(s.default_port))
@@ -393,99 +449,196 @@ class PreferencesDialog(tk.Toplevel):
         self.var_repo = tk.StringVar(value=s.github_repo)
         self.var_token = tk.StringVar(value=s.github_token)
 
-        self._build_ui(lang_labels)
+        self._build_ui(lang_labels, server_labels)
         _reveal_dialog(self)
 
-    def _build_ui(self, lang_labels: list[str]) -> None:
-        nb = ttk.Notebook(self)
-        nb.pack(fill="both", expand=True, padx=10, pady=(10, 6))
+    def _build_ui(self, lang_labels: list[str], server_labels: list[str]) -> None:
+        self.nb = ttk.Notebook(self)
+        self.nb.pack(fill="both", expand=True, padx=10, pady=(10, 6))
 
-        # Tab 1: General & Updates
-        tab_gen = ttk.Frame(nb, padding=12)
-        tab_gen.columnconfigure(1, weight=1)
-        nb.add(tab_gen, text=tr("General"))
+        # Tab 1: General
+        tab_gen = ttk.Frame(self.nb, padding=10)
+        self.nb.add(tab_gen, text=tr("General"))
 
-        ttk.Label(tab_gen, text=tr("Language:")).grid(row=0, column=0, sticky="w", pady=5)
-        ttk.Combobox(tab_gen, textvariable=self.var_lang, values=lang_labels, state="readonly").grid(row=0, column=1, columnspan=2, sticky="ew", pady=5)
+        grp_iface = ttk.LabelFrame(tab_gen, text=tr("Interface & Language"), padding=10)
+        grp_iface.pack(fill="x", pady=(0, 8))
+        grp_iface.columnconfigure(1, weight=1)
+        ttk.Label(grp_iface, text=tr("Language:")).grid(row=0, column=0, sticky="w", pady=3, padx=(0, 8))
+        ttk.Combobox(grp_iface, textvariable=self.var_lang, values=lang_labels, state="readonly").grid(row=0, column=1, sticky="ew", pady=3)
 
-        ttk.Checkbutton(tab_gen, text=tr("Start on system boot"), variable=self.var_boot).grid(row=1, column=0, columnspan=3, sticky="w", pady=4)
-        ttk.Checkbutton(tab_gen, text=tr("Start minimized to system tray"), variable=self.var_start_min).grid(row=2, column=0, columnspan=3, sticky="w", pady=4)
-        ttk.Checkbutton(tab_gen, text=tr("Close button (X) minimizes to system tray"), variable=self.var_min_tray).grid(row=3, column=0, columnspan=3, sticky="w", pady=4)
-        ttk.Checkbutton(tab_gen, text=tr("Check for updates on startup"), variable=self.var_auto_update).grid(row=4, column=0, columnspan=3, sticky="w", pady=4)
+        grp_tray = ttk.LabelFrame(tab_gen, text=tr("Startup & System Tray"), padding=10)
+        grp_tray.pack(fill="x", pady=(0, 8))
+        ttk.Checkbutton(grp_tray, text=tr("Start on system boot"), variable=self.var_boot).pack(anchor="w", pady=3)
+        ttk.Checkbutton(grp_tray, text=tr("Start minimized to system tray"), variable=self.var_start_min).pack(anchor="w", pady=3)
+        ttk.Checkbutton(grp_tray, text=tr("Close button (X) minimizes to system tray"), variable=self.var_min_tray).pack(anchor="w", pady=3)
 
-        ttk.Separator(tab_gen, orient="horizontal").grid(row=5, column=0, columnspan=3, sticky="ew", pady=7)
+        grp_web = ttk.LabelFrame(tab_gen, text=tr("Web Interface"), padding=10)
+        grp_web.pack(fill="x", pady=(0, 4))
+        grp_web.columnconfigure(1, weight=1)
+        ttk.Label(grp_web, text=tr("Preferred GUI:")).grid(row=0, column=0, sticky="w", pady=4, padx=(0, 8))
+        ttk.Entry(grp_web, textvariable=self.var_gui_path).grid(row=0, column=1, sticky="ew", pady=4, padx=(0, 6))
+        ttk.Button(grp_web, text=tr("Browse..."), command=self._browse_gui).grid(row=0, column=2, pady=4)
+        ttk.Label(grp_web, text=tr("Web UI URL:")).grid(row=1, column=0, sticky="w", pady=4, padx=(0, 8))
+        ttk.Entry(grp_web, textvariable=self.var_gui_url).grid(row=1, column=1, columnspan=2, sticky="ew", pady=4)
 
-        ttk.Label(tab_gen, text=tr("Preferred GUI:")).grid(row=6, column=0, sticky="w", pady=4)
-        ttk.Entry(tab_gen, textvariable=self.var_gui_path).grid(row=6, column=1, sticky="ew", pady=4, padx=(0, 6))
-        ttk.Button(tab_gen, text=tr("Browse..."), command=self._browse_gui).grid(row=6, column=2, pady=4)
+        # Tab 2: Downloads
+        tab_dl = ttk.Frame(self.nb, padding=10)
+        self.nb.add(tab_dl, text=tr("Downloads"))
 
-        ttk.Label(tab_gen, text=tr("Web UI URL:")).grid(row=7, column=0, sticky="w", pady=4)
-        ttk.Entry(tab_gen, textvariable=self.var_gui_url).grid(row=7, column=1, columnspan=2, sticky="ew", pady=4)
+        grp_loc = ttk.LabelFrame(tab_dl, text=tr("Download Location"), padding=10)
+        grp_loc.pack(fill="x", pady=(0, 8))
+        grp_loc.columnconfigure(1, weight=1)
+        ttk.Label(grp_loc, text=tr("Models Download Folder:")).grid(row=0, column=0, sticky="w", pady=4, padx=(0, 8))
+        ttk.Entry(grp_loc, textvariable=self.var_dl_dir).grid(row=0, column=1, sticky="ew", pady=4, padx=(0, 6))
+        ttk.Button(grp_loc, text=tr("Browse..."), command=self._browse_dl_dir).grid(row=0, column=2, pady=4)
+        ttk.Checkbutton(
+            grp_loc,
+            text=tr("Open download location upon download"),
+            variable=self.var_prompt_dl_loc,
+        ).grid(row=1, column=0, columnspan=3, sticky="w", pady=(4, 2))
+        ttk.Label(
+            grp_loc,
+            text=tr("When enabled, prompts you to choose a folder before each download, defaulting to the folder above."),
+            foreground="#555555",
+            wraplength=540,
+        ).grid(row=2, column=0, columnspan=3, sticky="w", pady=(0, 2))
 
-        ttk.Label(tab_gen, text=tr("Models Download Folder:")).grid(row=8, column=0, sticky="w", pady=4)
-        ttk.Entry(tab_gen, textvariable=self.var_dl_dir).grid(row=8, column=1, sticky="ew", pady=4, padx=(0, 6))
-        ttk.Button(tab_gen, text=tr("Browse..."), command=self._browse_dl_dir).grid(row=8, column=2, pady=4)
+        grp_srv = ttk.LabelFrame(tab_dl, text=tr("Download Server"), padding=10)
+        grp_srv.pack(fill="x", pady=(0, 8))
+        grp_srv.columnconfigure(1, weight=1)
+        ttk.Label(grp_srv, text=tr("Download Server:")).grid(row=0, column=0, sticky="w", pady=4, padx=(0, 8))
+        cb_srv = ttk.Combobox(grp_srv, textvariable=self.var_dl_server, values=server_labels, state="readonly")
+        cb_srv.grid(row=0, column=1, sticky="ew", pady=4)
+        cb_srv.bind("<<ComboboxSelected>>", lambda _e: self._sync_download_server_state())
+        ttk.Label(grp_srv, text=tr("Custom Mirror URL:")).grid(row=1, column=0, sticky="w", pady=4, padx=(0, 8))
+        self.ent_custom_mirror = ttk.Entry(grp_srv, textvariable=self.var_custom_mirror)
+        self.ent_custom_mirror.grid(row=1, column=1, sticky="ew", pady=4)
+        self._sync_download_server_state()
 
-        ttk.Separator(tab_gen, orient="horizontal").grid(row=9, column=0, columnspan=3, sticky="ew", pady=7)
+        grp_bw = ttk.LabelFrame(tab_dl, text=tr("Bandwidth & Speed Display"), padding=10)
+        grp_bw.pack(fill="x", pady=(0, 4))
+        grp_bw.columnconfigure(1, weight=1)
+        ttk.Label(grp_bw, text=tr("Speed Display Unit:")).grid(row=0, column=0, sticky="w", pady=4, padx=(0, 8))
+        cb_unit = ttk.Combobox(
+            grp_bw,
+            textvariable=self.var_rate_unit,
+            values=list(self._rate_unit_labels.values()),
+            state="readonly",
+        )
+        cb_unit.grid(row=0, column=1, columnspan=2, sticky="ew", pady=4)
+        cb_unit.bind("<<ComboboxSelected>>", lambda _e: self._on_rate_unit_changed())
 
-        upd_row = ttk.Frame(tab_gen)
-        upd_row.grid(row=10, column=0, columnspan=3, sticky="ew", pady=4)
+        bw_grid = ttk.Frame(grp_bw)
+        bw_grid.grid(row=1, column=0, columnspan=3, sticky="ew", pady=4)
+        ttk.Label(bw_grid, text=tr("Minimum Bandwidth:")).grid(row=0, column=0, sticky="w", pady=3, padx=(0, 8))
+        ttk.Entry(bw_grid, textvariable=self.var_min_bw, width=10).grid(row=0, column=1, sticky="w", pady=3)
+        self.lbl_min_unit = ttk.Label(bw_grid, text="")
+        self.lbl_min_unit.grid(row=0, column=2, sticky="w", padx=(6, 10))
+        ttk.Label(bw_grid, text=tr("(0 = Disabled)"), foreground="#555555").grid(row=0, column=3, sticky="w")
+
+        ttk.Label(bw_grid, text=tr("Maximum Bandwidth:")).grid(row=1, column=0, sticky="w", pady=3, padx=(0, 8))
+        ttk.Entry(bw_grid, textvariable=self.var_max_bw, width=10).grid(row=1, column=1, sticky="w", pady=3)
+        self.lbl_max_unit = ttk.Label(bw_grid, text="")
+        self.lbl_max_unit.grid(row=1, column=2, sticky="w", padx=(6, 10))
+        ttk.Label(bw_grid, text=tr("(0 = Unlimited)"), foreground="#555555").grid(row=1, column=3, sticky="w")
+        self._sync_bw_unit_labels()
+
+        ttk.Label(
+            grp_bw,
+            text=tr("If speed stays below minimum for 10s, ModelDock reconnects automatically and falls back to official HF CDN if on a mirror."),
+            foreground="#555555",
+            wraplength=540,
+        ).grid(row=2, column=0, columnspan=3, sticky="w", pady=(4, 0))
+
+        # Tab 3: Server & AI
+        tab_srv = ttk.Frame(self.nb, padding=10)
+        self.nb.add(tab_srv, text=tr("Server & AI"))
+
+        grp_local = ttk.LabelFrame(tab_srv, text=tr("Local Server Defaults"), padding=10)
+        grp_local.pack(fill="x", pady=(0, 8))
+        grp_local.columnconfigure(1, weight=1)
+        ttk.Label(grp_local, text=tr("llama-server.exe Path:")).grid(row=0, column=0, sticky="w", pady=4, padx=(0, 8))
+        ttk.Entry(grp_local, textvariable=self.var_llama_exe).grid(row=0, column=1, sticky="ew", pady=4, padx=(0, 6))
+        ttk.Button(grp_local, text=tr("Browse..."), command=self._browse_llama).grid(row=0, column=2, pady=4)
+        ttk.Label(grp_local, text=tr("Default Host:")).grid(row=1, column=0, sticky="w", pady=4, padx=(0, 8))
+        ttk.Entry(grp_local, textvariable=self.var_host).grid(row=1, column=1, columnspan=2, sticky="ew", pady=4)
+        ttk.Label(grp_local, text=tr("Default Port:")).grid(row=2, column=0, sticky="w", pady=4, padx=(0, 8))
+        ttk.Entry(grp_local, textvariable=self.var_port).grid(row=2, column=1, columnspan=2, sticky="ew", pady=4)
+        ttk.Label(grp_local, text=tr("VRAM Safety Buffer (MB):")).grid(row=3, column=0, sticky="w", pady=4, padx=(0, 8))
+        ttk.Entry(grp_local, textvariable=self.var_vram_buf).grid(row=3, column=1, columnspan=2, sticky="ew", pady=4)
+
+        grp_mcp = ttk.LabelFrame(tab_srv, text=tr("AI Assistant Integration (MCP)"), padding=10)
+        grp_mcp.pack(fill="x", pady=(0, 4))
+        ttk.Button(grp_mcp, text=tr("Copy MCP Server Configuration"), command=self._copy_mcp_config).pack(anchor="w", pady=(2, 6))
+        ttk.Label(
+            grp_mcp,
+            text=tr("Copies a ModelDock-Tools entry to paste into your mcp_config.json file."),
+            foreground="#555555",
+            wraplength=540,
+        ).pack(anchor="w")
+
+        # Tab 4: Updates
+        tab_upd = ttk.Frame(self.nb, padding=10)
+        self.nb.add(tab_upd, text=tr("Updates"))
+
+        grp_auto = ttk.LabelFrame(tab_upd, text=tr("Automatic Updates"), padding=10)
+        grp_auto.pack(fill="x", pady=(0, 8))
+        ttk.Checkbutton(grp_auto, text=tr("Check for updates on startup"), variable=self.var_auto_update).pack(anchor="w", pady=(0, 6))
+        upd_row = ttk.Frame(grp_auto)
+        upd_row.pack(fill="x")
         self.btn_update = ttk.Button(upd_row, text=tr("Check for updates"), command=self._check_updates_now)
         self.btn_update.pack(side="left")
         self.lbl_upd = ttk.Label(upd_row, text=trf("Current version: v{0}", APP_VERSION))
         self.lbl_upd.pack(side="left", padx=(10, 0))
 
-        ttk.Separator(tab_gen, orient="horizontal").grid(row=11, column=0, columnspan=3, sticky="ew", pady=7)
-
-        mcp_row = ttk.Frame(tab_gen)
-        mcp_row.grid(row=12, column=0, columnspan=3, sticky="ew", pady=4)
-        ttk.Button(
-            mcp_row,
-            text=tr("Copy MCP Server Configuration"),
-            command=self._copy_mcp_config,
-        ).pack(side="left")
+        grp_gh = ttk.LabelFrame(tab_upd, text=tr("GitHub Repository"), padding=10)
+        grp_gh.pack(fill="x", pady=(0, 4))
+        grp_gh.columnconfigure(1, weight=1)
+        ttk.Label(grp_gh, text=tr("GitHub Repo (owner/repo):")).grid(row=0, column=0, sticky="w", pady=4, padx=(0, 8))
+        ttk.Entry(grp_gh, textvariable=self.var_repo).grid(row=0, column=1, sticky="ew", pady=4)
+        ttk.Label(grp_gh, text=tr("GitHub Token (private repo):")).grid(row=1, column=0, sticky="w", pady=4, padx=(0, 8))
+        ttk.Entry(grp_gh, textvariable=self.var_token, show="*").grid(row=1, column=1, sticky="ew", pady=4)
         ttk.Label(
-            tab_gen,
-            text=tr("Copies a ModelDock-Tools entry to paste into your mcp_config.json file."),
-            foreground="#555555",
-        ).grid(row=13, column=0, columnspan=3, sticky="w", pady=(2, 0))
-
-        # Tab 2: Server & Repository
-        tab_srv = ttk.Frame(nb, padding=12)
-        tab_srv.columnconfigure(1, weight=1)
-        nb.add(tab_srv, text=tr("Server & Updates"))
-
-        ttk.Label(tab_srv, text=tr("llama-server.exe Path:")).grid(row=0, column=0, sticky="w", pady=4)
-        ttk.Entry(tab_srv, textvariable=self.var_llama_exe).grid(row=0, column=1, sticky="ew", pady=4, padx=(0, 6))
-        ttk.Button(tab_srv, text=tr("Browse..."), command=self._browse_llama).grid(row=0, column=2, pady=4)
-
-        ttk.Label(tab_srv, text=tr("Default Host:")).grid(row=1, column=0, sticky="w", pady=4)
-        ttk.Entry(tab_srv, textvariable=self.var_host).grid(row=1, column=1, columnspan=2, sticky="ew", pady=4)
-
-        ttk.Label(tab_srv, text=tr("Default Port:")).grid(row=2, column=0, sticky="w", pady=4)
-        ttk.Entry(tab_srv, textvariable=self.var_port).grid(row=2, column=1, columnspan=2, sticky="ew", pady=4)
-
-        ttk.Label(tab_srv, text=tr("VRAM Safety Buffer (MB):")).grid(row=3, column=0, sticky="w", pady=4)
-        ttk.Entry(tab_srv, textvariable=self.var_vram_buf).grid(row=3, column=1, columnspan=2, sticky="ew", pady=4)
-
-        ttk.Separator(tab_srv, orient="horizontal").grid(row=4, column=0, columnspan=3, sticky="ew", pady=8)
-
-        ttk.Label(tab_srv, text=tr("GitHub Repo (owner/repo):")).grid(row=5, column=0, sticky="w", pady=4)
-        ttk.Entry(tab_srv, textvariable=self.var_repo).grid(row=5, column=1, columnspan=2, sticky="ew", pady=4)
-
-        ttk.Label(tab_srv, text=tr("GitHub Token (private repo):")).grid(row=6, column=0, sticky="w", pady=4)
-        ttk.Entry(tab_srv, textvariable=self.var_token, show="*").grid(row=6, column=1, columnspan=2, sticky="ew", pady=4)
-        ttk.Label(
-            tab_srv,
+            grp_gh,
             text=tr("Optional if already logged into GitHub CLI (gh auth login)."),
             foreground="#555555",
-        ).grid(row=7, column=0, columnspan=3, sticky="w", pady=(2, 0))
+        ).grid(row=2, column=0, columnspan=2, sticky="w", pady=(2, 0))
 
         # Dialog footer
         footer = ttk.Frame(self, padding=(10, 4, 10, 10))
         footer.pack(fill="x")
         ttk.Button(footer, text=tr("Cancel"), width=10, command=lambda: fade_out_and_destroy(self, 105)).pack(side="right")
         ttk.Button(footer, text=tr("OK"), width=10, command=self._save).pack(side="right", padx=(0, 6))
+
+    def _sync_download_server_state(self) -> None:
+        key = self._server_label_to_key.get(self.var_dl_server.get(), "auto")
+        self.ent_custom_mirror.configure(state="normal" if key == "custom" else "disabled")
+
+    def _sync_bw_unit_labels(self) -> None:
+        unit_txt = "Mbps" if self._active_rate_unit == "bits" else "MB/s"
+        self.lbl_min_unit.configure(text=unit_txt)
+        self.lbl_max_unit.configure(text=unit_txt)
+
+    def _on_rate_unit_changed(self) -> None:
+        new_unit = self._rate_label_to_key.get(self.var_rate_unit.get(), "bytes")
+        if new_unit == self._active_rate_unit:
+            return
+        factor = 8.0 if new_unit == "bits" else (1.0 / 8.0)
+        for var in (self.var_min_bw, self.var_max_bw):
+            raw = var.get().strip()
+            try:
+                val = float(raw or 0.0)
+                converted = max(0.0, val * factor)
+                if converted <= 0:
+                    var.set("0")
+                elif abs(converted - round(converted)) < 1e-6:
+                    var.set(str(int(round(converted))))
+                else:
+                    var.set(f"{converted:.2f}".rstrip("0").rstrip("."))
+            except ValueError:
+                pass
+        self._active_rate_unit = new_unit
+        self._sync_bw_unit_labels()
 
     def _browse_gui(self) -> None:
         path = filedialog.askopenfilename(
@@ -531,7 +684,7 @@ class PreferencesDialog(tk.Toplevel):
 
         def worker() -> None:
             res = check_for_updates(repo, token)
-            self.after(0, lambda: self._handle_update_result(res))
+            _safe_after(self, lambda: self._handle_update_result(res))
 
         threading.Thread(target=worker, daemon=True).start()
 
@@ -544,6 +697,44 @@ class PreferencesDialog(tk.Toplevel):
 
     def _save(self) -> None:
         s = self._cfg.settings
+        server_key = self._server_label_to_key.get(self.var_dl_server.get(), "auto")
+        custom_mirror = self.var_custom_mirror.get().strip()
+        if server_key == "custom" and not custom_mirror.lower().startswith(("http://", "https://")):
+            message_box(
+                APP_NAME,
+                tr("Custom Mirror URL must start with http:// or https://."),
+                MB_OK | MB_ICONERROR,
+                self.winfo_id(),
+            )
+            return
+
+        unit_key = self._rate_label_to_key.get(self.var_rate_unit.get(), "bytes")
+        try:
+            raw_min = float(self.var_min_bw.get().strip() or 0.0)
+            raw_max = float(self.var_max_bw.get().strip() or 0.0)
+        except ValueError:
+            message_box(APP_NAME, tr("Bandwidth limits must be numbers (0 or higher)."), MB_OK | MB_ICONERROR, self.winfo_id())
+            return
+
+        if raw_min < 0 or raw_max < 0:
+            message_box(APP_NAME, tr("Bandwidth limits must be numbers (0 or higher)."), MB_OK | MB_ICONERROR, self.winfo_id())
+            return
+        if raw_min > 0 and raw_max > 0 and raw_min > raw_max:
+            message_box(
+                APP_NAME,
+                tr("Minimum bandwidth cannot exceed maximum bandwidth."),
+                MB_OK | MB_ICONERROR,
+                self.winfo_id(),
+            )
+            return
+
+        try:
+            default_port = int(self.var_port.get() or 8080)
+            vram_buf = int(self.var_vram_buf.get() or 600)
+        except ValueError:
+            message_box(APP_NAME, tr("Port and VRAM safety buffer must be whole numbers."), MB_OK | MB_ICONERROR, self.winfo_id())
+            return
+
         old_lang = s.language
         s.language = self._lang_map.get(self.var_lang.get(), "auto")
         s.start_on_boot = self.var_boot.get()
@@ -553,17 +744,19 @@ class PreferencesDialog(tk.Toplevel):
         s.preferred_gui = self.var_gui_path.get().strip()
         s.preferred_gui_url = self.var_gui_url.get().strip()
         s.downloads_dir = self.var_dl_dir.get().strip() or str(default_downloads_dir())
+        s.prompt_download_location = self.var_prompt_dl_loc.get()
+        s.download_server = server_key
+        s.custom_download_mirror = custom_mirror
+        s.download_rate_unit = unit_key
+        scale = 8.0 if unit_key == "bits" else 1.0
+        s.download_min_bandwidth_mb_s = round(raw_min / scale, 4) if raw_min > 0 else 0.0
+        s.download_max_bandwidth_mb_s = round(raw_max / scale, 4) if raw_max > 0 else 0.0
         s.llama_server_path = self.var_llama_exe.get().strip()
         s.default_host = self.var_host.get().strip() or "127.0.0.1"
+        s.default_port = default_port
+        s.vram_safety_buffer_mb = vram_buf
         s.github_repo = self.var_repo.get().strip()
         s.github_token = self.var_token.get().strip()
-
-        try:
-            s.default_port = int(self.var_port.get() or 8080)
-            s.vram_safety_buffer_mb = int(self.var_vram_buf.get() or 600)
-        except ValueError:
-            message_box(APP_NAME, tr("Port and VRAM safety buffer must be whole numbers."), MB_OK | MB_ICONERROR, self.winfo_id())
-            return
 
         try:
             set_startup_enabled(s.start_on_boot)
@@ -723,8 +916,14 @@ def format_gpu_report() -> str:
     )
 
 
-def handle_update_ui(parent: tk.Misc, res: UpdateCheckResult, saved_token: str, silent_if_up_to_date: bool = False) -> None:
-    hwnd = parent.winfo_id()
+def handle_update_ui(
+    parent: tk.Misc,
+    res: UpdateCheckResult,
+    saved_token: str,
+    silent_if_up_to_date: bool = False,
+    on_restart_exit: Callable[[], None] | None = None,
+) -> None:
+    hwnd = parent.winfo_id() if parent.winfo_viewable() else 0
     if res.status == "error":
         if not silent_if_up_to_date:
             message_box(APP_NAME, trf("Update check failed: {0}", res.error), MB_OK | MB_ICONERROR, hwnd)
@@ -740,15 +939,20 @@ def handle_update_ui(parent: tk.Misc, res: UpdateCheckResult, saved_token: str, 
                 def finish_ok() -> None:
                     if not parent.winfo_exists():
                         return
-                    message_box(APP_NAME, trf("{0} will restart now", APP_NAME), MB_OK | MB_ICONINFORMATION, parent.winfo_id())
+                    cur_hwnd = parent.winfo_id() if parent.winfo_viewable() else 0
+                    message_box(APP_NAME, trf("{0} will restart now", APP_NAME), MB_OK | MB_ICONINFORMATION, cur_hwnd)
                     apply_update_and_restart(staged)
-                    parent.winfo_toplevel().destroy()
+                    if on_restart_exit:
+                        on_restart_exit()
+                    else:
+                        parent.winfo_toplevel().destroy()
                 parent.after(0, finish_ok)
             except Exception as exc:
                 err_msg = str(exc)
                 def finish_err() -> None:
                     if parent.winfo_exists():
-                        message_box(APP_NAME, trf("Could not apply update: {0}", err_msg), MB_OK | MB_ICONERROR, parent.winfo_id())
+                        cur_hwnd = parent.winfo_id() if parent.winfo_viewable() else 0
+                        message_box(APP_NAME, trf("Could not apply update: {0}", err_msg), MB_OK | MB_ICONERROR, cur_hwnd)
                 parent.after(0, finish_err)
 
         threading.Thread(target=download_worker, daemon=True).start()
@@ -825,10 +1029,10 @@ class HFLoginDialog(tk.Toplevel):
         def worker() -> None:
             try:
                 user = verify_hf_token(token)
-                self.after(0, lambda: self._finish_ok(token, user))
+                _safe_after(self, lambda: self._finish_ok(token, user))
             except Exception as exc:
                 msg = str(exc)
-                self.after(0, lambda: self._finish_err(msg))
+                _safe_after(self, lambda: self._finish_err(msg))
 
         threading.Thread(target=worker, daemon=True).start()
 

@@ -378,7 +378,10 @@ class NativeTrayIcon:
                 destroy_hmenu(hmenu)
             cmd_name = COMMAND_NAMES.get(selected)
             if cmd_name:
-                self._on_command(cmd_name)
+                try:
+                    self._on_command(cmd_name)
+                except Exception:
+                    pass
         finally:
             self._menu_open = False
 
@@ -417,11 +420,17 @@ class NativeTrayIcon:
                 self.show_context_menu()
                 return 0
             if evt in (NIN_SELECT, NIN_KEYSELECT, NIN_BALLOONUSERCLICK, WM_LBUTTONUP, WM_LBUTTONDBLCLK):
-                self._on_command("open")
+                try:
+                    self._on_command("open")
+                except Exception:
+                    pass
                 return 0
             return 0
         if msg == SHOW_EXISTING_MSG:
-            self._on_command("open")
+            try:
+                self._on_command("open")
+            except Exception:
+                pass
             return 0
         if msg == WM_TIMER and wparam == RETRY_TIMER:
             if self._add_icon():

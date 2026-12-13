@@ -23,7 +23,15 @@ from modeldock.config import (
     save_config,
 )
 from modeldock.downloader import DownloadManager
-from modeldock.hf_api import OfflineError, parse_param_billions, search_gguf_models
+from modeldock.hf_api import (
+    DOWNLOAD_SERVERS,
+    OfflineError,
+    format_transfer_rate,
+    is_nsfw_model,
+    parse_param_billions,
+    resolve_download_base_url,
+    search_gguf_models,
+)
 from modeldock.mcp_server import MCP_SERVER_NAME, build_mcp_config_dict, build_mcp_config_json, handle_rpc_request
 from modeldock.runner import build_llama_args
 from modeldock.tray import CMD_EXIT, CMD_OPEN, build_tray_hmenu, destroy_hmenu, inspect_hmenu_items
@@ -417,6 +425,197 @@ class TestModelDockCore(unittest.TestCase):
         self.assertNotEqual(i18n.tr("Start"), "Start")
         self.assertIn("ModelDock", i18n.trf("{0} will restart now", "ModelDock"))
         i18n.set_language("en")
+
+    def test_nsfw_filter_detection_and_false_positives(self) -> None:
+        self.assertTrue(is_nsfw_model("user/My-NSFW-Model-GGUF"))
+        self.assertTrue(is_nsfw_model("user/Some-Model-18+-GGUF"))
+        self.assertTrue(is_nsfw_model("user/CleanRepo", tags=["explicit", "gguf"]))
+        self.assertTrue(is_nsfw_model("user/adult-chat-7b-GGUF"))
+        self.assertTrue(is_nsfw_model("user/Hentai-Story-GGUF"))
+        self.assertFalse(is_nsfw_model("user/Sussex-Poetry-7B-GGUF"))
+        self.assertFalse(is_nsfw_model("user/Unisex-Fashion-Classifier-GGUF"))
+        self.assertFalse(is_nsfw_model("Qwen/Qwen2.5-0.5B-Instruct-GGUF", tags=["text-generation", "gguf"]))
+
+    def test_download_server_resolution_and_rate_formatting(self) -> None:
+        self.assertEqual(resolve_download_base_url("auto"), "https://huggingface.co")
+        self.assertEqual(resolve_download_base_url("us-miami"), "https://huggingface.co")
+        self.assertEqual(resolve_download_base_url("asia-hf-mirror"), "https://hf-mirror.com")
+        self.assertEqual(resolve_download_base_url("asia-hf-mirror", gated=True), "https://huggingface.co")
+        self.assertEqual(
+            resolve_download_base_url("custom", "https://mirror.example.org/hf/"),
+            "https://mirror.example.org/hf",
+        )
+        self.assertEqual(format_transfer_rate(0.0, "bytes"), "-")
+        self.assertEqual(format_transfer_rate(12.5, "bytes"), "12.5 MB/s")
+        self.assertEqual(format_transfer_rate(0.25, "bytes"), "256.0 KB/s")
+        self.assertIn("Mbps", format_transfer_rate(1.0, "bits"))
+        self.assertIn("Gbps", format_transfer_rate(200.0, "bits"))
+
+    def test_downloader_max_bandwidth_throttle_and_min_bandwidth_reconnect(self) -> None:
+        payload = (b"BW_TEST_BLOCK_" * 40000)  # ~560 KB
+        expected_hash = hashlib.sha256(payload).hexdigest()
+        hits = {"primary": 0, "fallback": 0}
+
+        class ThrottleHandler(BaseHTTPRequestHandler):
+            def do_GET(self) -> None:
+                is_fallback = self.path.startswith("/fallback")
+                hits["fallback" if is_fallback else "primary"] += 1
+                rng = self.headers.get("Range")
+                start = int(rng.split("=", 1)[1].split("-", 1)[0]) if (rng and rng.startswith("bytes=")) else 0
+                chunk = payload[start:]
+                if start > 0:
+                    self.send_response(206)
+                    self.send_header("Content-Range", f"bytes {start}-{len(payload)-1}/{len(payload)}")
+                else:
+                    self.send_response(200)
+                self.send_header("Content-Length", str(len(chunk)))
+                self.end_headers()
+                pos = 0
+                step = 32768
+                while pos < len(chunk):
+                    try:
+                        self.wfile.write(chunk[pos : pos + step])
+                        self.wfile.flush()
+                    except OSError:
+                        return
+                    pos += step
+                    if not is_fallback:
+                        time.sleep(0.08)
+
+            def log_message(self, format: str, *args) -> None:
+                return
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), ThrottleHandler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        primary_url = f"http://127.0.0.1:{server.server_port}/primary.gguf"
+        fallback_url = f"http://127.0.0.1:{server.server_port}/fallback.gguf"
+
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                tmp_path = Path(tmp)
+                done_evt = threading.Event()
+                mgr = DownloadManager(state_file=tmp_path / "dl.json", on_complete=lambda _t: done_evt.set())
+                mgr.MIN_BW_GRACE_SECONDS = 0.25
+                mgr.set_bandwidth_limits(min_mb_s=5.0, max_mb_s=0.0)
+                dest = tmp_path / "model.gguf"
+                mgr.start_download(
+                    repo_id="local/bw",
+                    filename="model.gguf",
+                    url=primary_url,
+                    fallback_url=fallback_url,
+                    dest_path=dest,
+                    total_bytes=len(payload),
+                )
+                self.assertTrue(done_evt.wait(timeout=15.0))
+                self.assertGreaterEqual(hits["fallback"], 1)
+                self.assertEqual(hashlib.sha256(dest.read_bytes()).hexdigest(), expected_hash)
+
+                # Verify max-bandwidth throttle paces fast transfers near the configured cap.
+                done_throttle = threading.Event()
+                mgr2 = DownloadManager(state_file=tmp_path / "dl2.json", on_complete=lambda _t: done_throttle.set())
+                mgr2.set_bandwidth_limits(min_mb_s=0.0, max_mb_s=0.45)
+                dest2 = tmp_path / "model2.gguf"
+                t0 = time.monotonic()
+                mgr2.start_download(
+                    repo_id="local/bw2",
+                    filename="model2.gguf",
+                    url=fallback_url,
+                    dest_path=dest2,
+                    total_bytes=len(payload),
+                )
+                self.assertTrue(done_throttle.wait(timeout=15.0))
+                elapsed = time.monotonic() - t0
+                self.assertGreaterEqual(elapsed, 0.75)
+                self.assertEqual(hashlib.sha256(dest2.read_bytes()).hexdigest(), expected_hash)
+        finally:
+            server.shutdown()
+            server.server_close()
+
+    def test_downloader_416_stale_part_recovery(self) -> None:
+        payload = b"REAL_PAYLOAD_CONTENT_12345" * 100
+        expected_hash = hashlib.sha256(payload).hexdigest()
+
+        class Stale416Handler(BaseHTTPRequestHandler):
+            def do_GET(self) -> None:
+                rng = self.headers.get("Range")
+                if rng:
+                    start = int(rng.split("=", 1)[1].split("-", 1)[0])
+                    if start >= len(payload):
+                        self.send_response(416)
+                        self.send_header("Content-Range", f"bytes */{len(payload)}")
+                        self.end_headers()
+                        return
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(payload)))
+                self.end_headers()
+                self.wfile.write(payload)
+
+            def log_message(self, format: str, *args) -> None:
+                return
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Stale416Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        url = f"http://127.0.0.1:{server.server_port}/model.gguf"
+
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                tmp_path = Path(tmp)
+                dest = tmp_path / "model.gguf"
+                part = Path(str(dest) + ".part")
+                part.write_bytes(b"X" * (len(payload) + 500))
+                done_evt = threading.Event()
+                mgr = DownloadManager(state_file=tmp_path / "dl.json", on_complete=lambda _t: done_evt.set())
+                mgr.start_download(
+                    repo_id="local/416",
+                    filename="model.gguf",
+                    url=url,
+                    dest_path=dest,
+                    total_bytes=len(payload),
+                )
+                self.assertTrue(done_evt.wait(timeout=10.0))
+                self.assertEqual(hashlib.sha256(dest.read_bytes()).hexdigest(), expected_hash)
+        finally:
+            server.shutdown()
+            server.server_close()
+
+    def test_mcp_redacts_both_github_and_hf_tokens(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg_path = Path(tmp) / "config.json"
+            cfg = AppConfig()
+            cfg.settings.github_token = "ghp_secret_123"
+            cfg.settings.hf_token = "hf_secret_456"
+            save_config(cfg, cfg_path)
+
+            resp = handle_rpc_request(
+                {"jsonrpc": "2.0", "id": 10, "method": "tools/call", "params": {"name": "modeldock_get_preferences", "arguments": {}}},
+                cfg_path,
+            )
+            prefs = json.loads(resp["result"]["content"][0]["text"])
+            self.assertEqual(prefs["github_token"], "***")
+            self.assertEqual(prefs["hf_token"], "***")
+
+    def test_standalone_tray_dialog_leaves_main_window_hidden(self) -> None:
+        from modeldock.ui.main_window import MainWindow
+
+        cfg = AppConfig()
+        cfg.settings.start_minimized = True
+        cfg.settings.check_updates_on_startup = False
+        app = MainWindow.__new__(MainWindow)
+        # Lightweight verification via Tk root + PreferencesDialog standalone chrome.
+        import tkinter as tk
+        from modeldock.ui.dialogs import PreferencesDialog
+
+        root = tk.Tk()
+        root.withdraw()
+        try:
+            dlg = PreferencesDialog(root, cfg, on_applied=lambda _b: None, on_trigger_update=lambda _r: None)
+            dlg.update()
+            self.assertEqual(root.state(), "withdrawn")
+            self.assertEqual(dlg.wm_transient(), "")
+            dlg.destroy()
+        finally:
+            root.destroy()
+            del app
 
 
 if __name__ == "__main__":

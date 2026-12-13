@@ -650,3 +650,117 @@ Hugging Face でトークンを確認中...
 
 View on HF
 HF で表示
+
+(0 = Disabled)
+(0 = 無効)
+
+(0 = Unlimited)
+(0 = 無制限)
+
+AI Assistant Integration (MCP)
+AI アシスタント連携 (MCP)
+
+Author
+作成者
+
+Automatic Updates
+自動アップデート
+
+Bandwidth & Speed Display
+帯域幅と速度表示
+
+Bandwidth limits must be numbers (0 or higher).
+帯域幅の制限は 0 以上の数値である必要があります。
+
+Bits (Kbps, Mbps, Gbps)
+ビット (Kbps, Mbps, Gbps)
+
+Bytes (KB/s, MB/s, GB/s)
+バイト (KB/s, MB/s, GB/s)
+
+Custom Mirror URL must start with http:// or https://.
+カスタムミラー URL は http:// または https:// で始まる必要があります。
+
+Custom Mirror URL:
+カスタムミラー URL:
+
+Detecting GPU...
+GPU を検出中...
+
+Download Location
+ダウンロード先
+
+Download Server
+ダウンロードサーバー
+
+Download Server:
+ダウンロードサーバー:
+
+GitHub Repository
+GitHub リポジトリ
+
+If speed stays below minimum for 10s, ModelDock reconnects automatically and falls back to official HF CDN if on a mirror.
+速度が10秒間最小値を下回ると自動的に再接続し、ミラー使用時は公式 HF CDN にフォールバックします。
+
+Interface & Language
+インターフェースと言語
+
+Local Server Defaults
+ローカルサーバー設定
+
+Maximum Bandwidth:
+最大帯域幅:
+
+Minimum Bandwidth:
+最小帯域幅:
+
+Minimum bandwidth cannot exceed maximum bandwidth.
+最小帯域幅は最大帯域幅を超えることはできません。
+
+Open download location upon download
+ダウンロード時に保存先を選択する
+
+Server & AI
+サーバーと AI
+
+Show NSFW models
+NSFW モデルを表示
+
+Speed Display Unit:
+速度表示単位:
+
+Startup & System Tray
+起動とシステムトレイ
+
+Updates
+アップデート
+
+Web Interface
+Web インターフェース
+
+When enabled, prompts you to choose a folder before each download, defaulting to the folder above.
+有効にすると、ダウンロードごとに保存先フォルダの選択を開きます（既定は上のフォルダ）。
+
+Auto (Nearest HF CDN)
+自動 (最寄りの HF CDN)
+
+US - Miami (Hugging Face CDN)
+米国 - マイアミ (HF CDN)
+
+US - New York (Hugging Face CDN)
+米国 - ニューヨーク (HF CDN)
+
+US - Los Angeles (Hugging Face CDN)
+米国 - ロサンゼルス (HF CDN)
+
+Europe - Frankfurt (Hugging Face CDN)
+欧州 - フランクフルト (HF CDN)
+
+Asia - Tokyo (Hugging Face CDN)
+アジア - 東京 (HF CDN)
+
+Asia - HF-Mirror (hf-mirror.com)
+アジア - HF-Mirror (hf-mirror.com)
+
+Custom Mirror URL
+カスタムミラー URL

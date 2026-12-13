@@ -650,3 +650,117 @@ Verificando token com o Hugging Face...
 
 View on HF
 Ver no HF
+
+(0 = Disabled)
+(0 = Desativado)
+
+(0 = Unlimited)
+(0 = Ilimitado)
+
+AI Assistant Integration (MCP)
+Integracao de Assistente IA (MCP)
+
+Author
+Autor
+
+Automatic Updates
+Atualizacoes automaticas
+
+Bandwidth & Speed Display
+Largura de banda e exibicao
+
+Bandwidth limits must be numbers (0 or higher).
+Os limites de largura de banda devem ser numeros (0 ou maior).
+
+Bits (Kbps, Mbps, Gbps)
+Bits (Kbps, Mbps, Gbps)
+
+Bytes (KB/s, MB/s, GB/s)
+Bytes (KB/s, MB/s, GB/s)
+
+Custom Mirror URL must start with http:// or https://.
+A URL do espelho personalizado deve comecar com http:// ou https://.
+
+Custom Mirror URL:
+URL do espelho personalizado:
+
+Detecting GPU...
+Detectando GPU...
+
+Download Location
+Local de downloads
+
+Download Server
+Servidor de download
+
+Download Server:
+Servidor de download:
+
+GitHub Repository
+Repositorio do GitHub
+
+If speed stays below minimum for 10s, ModelDock reconnects automatically and falls back to official HF CDN if on a mirror.
+Se a velocidade ficar abaixo do minimo por 10s, o ModelDock reconecta e volta para a CDN oficial se estiver em um espelho.
+
+Interface & Language
+Interface e idioma
+
+Local Server Defaults
+Padroes do servidor local
+
+Maximum Bandwidth:
+Largura de banda maxima:
+
+Minimum Bandwidth:
+Largura de banda minima:
+
+Minimum bandwidth cannot exceed maximum bandwidth.
+A largura de banda minima nao pode exceder a maxima.
+
+Open download location upon download
+Abrir local de download ao baixar
+
+Server & AI
+Servidor e IA
+
+Show NSFW models
+Mostrar modelos NSFW
+
+Speed Display Unit:
+Unidade de velocidade:
+
+Startup & System Tray
+Inicializacao e bandeja
+
+Updates
+Atualizacoes
+
+Web Interface
+Interface web
+
+When enabled, prompts you to choose a folder before each download, defaulting to the folder above.
+Quando ativado, solicita a escolha de uma pasta antes de cada download, usando a pasta acima como padrao.
+
+Auto (Nearest HF CDN)
+Auto (CDN HF mais proximo)
+
+US - Miami (Hugging Face CDN)
+EUA - Miami (CDN HF)
+
+US - New York (Hugging Face CDN)
+EUA - Nova York (CDN HF)
+
+US - Los Angeles (Hugging Face CDN)
+EUA - Los Angeles (CDN HF)
+
+Europe - Frankfurt (Hugging Face CDN)
+Europa - Frankfurt (CDN HF)
+
+Asia - Tokyo (Hugging Face CDN)
+Asia - Toquio (CDN HF)
+
+Asia - HF-Mirror (hf-mirror.com)
+Asia - HF-Mirror (hf-mirror.com)
+
+Custom Mirror URL
+URL do espelho personalizado

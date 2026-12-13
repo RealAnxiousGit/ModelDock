@@ -167,6 +167,13 @@ class AppSettings:
     preferred_gui_url: str = field(default_factory=lambda: detect_preferred_gui()[1])
     llama_server_path: str = field(default_factory=detect_llama_server_path)
     downloads_dir: str = field(default_factory=lambda: str(default_downloads_dir()))
+    download_server: str = "auto"
+    custom_download_mirror: str = ""
+    download_rate_unit: str = "bytes"
+    download_min_bandwidth_mb_s: float = 0.0
+    download_max_bandwidth_mb_s: float = 0.0
+    prompt_download_location: bool = False
+    show_nsfw_models: bool = False
     hf_token: str = ""
     hf_username: str = ""
     default_host: str = "127.0.0.1"

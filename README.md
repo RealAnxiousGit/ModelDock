@@ -12,8 +12,9 @@
 
 ModelDock gives you one pin-to-taskbar Windows app to pick a local model, download new GGUFs from Hugging Face, check whether a model fits in your GPU's free VRAM right now, start or stop the background server, and open your preferred browser WebUI.
 
-- **Native Windows system tray:** Built directly on Win32 `Shell_NotifyIconW`. Closing the window minimizes to the notification area by default (configurable in **Tools -> Preferences** along with **Start minimized to system tray**). Right-click the tray icon for quick controls: `Open ModelDock`, `Start/Stop Server`, `Open WebUI`, `Download Models Online...`, `Check for Updates`, `Preferences`, `About`, `Exit`.
-- **Hugging Face Model Hub (`Models -> Download Models Online...`):** Search online GGUF repositories, filter by tag, parameter size, and GPU VRAM limit, sign in with a Hugging Face Access Token for gated models, and download with HTTP `Range` pause, resume, cancel, live network speed, live disk speed, ETA, and automatic model registration (including companion `mmproj` vision projectors).
+- **Native Windows system tray:** Built directly on Win32 `Shell_NotifyIconW`. Closing the window minimizes to the notification area by default (configurable in **Tools -> Preferences** along with **Start minimized to system tray**). Right-click menu items (`Open ModelDock`, `Start/Stop Server`, `Open WebUI`, `Download Models Online...`, `Check for Updates`, `Preferences`, `About`, `Exit`) open standalone dialogs without forcing the main window open.
+- **Hugging Face Model Hub (`Models -> Download Models Online...`):** Instant live-search indexing as you type (no Search button needed), split `Repository` and `Author` columns, tag/parameter/GPU-VRAM filters, an opt-in **Show NSFW models** toggle (off by default), Hugging Face Access Token sign-in for gated models, and HTTP `Range` pause, resume, cancel, live net/disk speed (Bytes or Bits), ETA, and automatic model registration (including companion `mmproj` vision projectors).
+- **Categorized Preferences (`General`, `Downloads`, `Server & AI`, `Updates`):** Configure the models download directory, optional prompt-on-download folder picker, regional CDN/HF-Mirror/Custom download server, minimum bandwidth auto-reconnect, maximum bandwidth throttle limit, Bytes vs Bits transfer rate units, WebUI launcher/URL, local `llama-server.exe` defaults, MCP config export, and GitHub release updates.
 - **Works with any local model:** Launch any GGUF LLM or VLM via `llama-server.exe`, or register video generators, image generators, and custom local server scripts (`ComfyUI`, Python, Batch).
 - **Runtime tuning on the main bar:** Switch context length (`8K` to `128K`), toggle Flash Attention (`-fa on|off`), pick KV cache precision (`f16`, `q8_0`, `q4_0`), or enable Low-VRAM / Coexist mode for partial CPU offload when other apps need GPU memory.
 - **Open WebUI ready (or built-in `llama-server` UI fallback):** Auto-detects a local Open WebUI install (`Start-OpenWebUI.bat` or `open-webui.exe`) for clean, low-overhead chat with zero baseline prompt bloat, and falls back to `http://127.0.0.1:8080` when no external UI is configured.
@@ -28,7 +29,7 @@ ModelDock gives you one pin-to-taskbar Windows app to pick a local model, downlo
 ## Quick start (Windows)
 
 1. Download `ModelDock.exe` from the [latest GitHub Release](https://github.com/RealAnxiousGit/ModelDock/releases/latest) and put it anywhere convenient (or pin it to your taskbar).
-2. Open **Tools -> Preferences -> Server & Updates** and set the path to your `llama-server.exe` (ModelDock auto-detects `llama-server.exe` if it is on `PATH` or in a nearby `bin\llama-cpp\` folder).
+2. Open **Tools -> Preferences -> Server & AI** and set the path to your `llama-server.exe` (ModelDock auto-detects `llama-server.exe` if it is on `PATH` or in a nearby `bin\llama-cpp\` folder). Configure your download folder, server region, or bandwidth limits under **Tools -> Preferences -> Downloads**.
 3. Download a model via **Models -> Download Models Online...**, import an existing file via **Models -> Import Model...**, or click **Models -> Scan Installed Models** to scan standard local folders (`Documents\ModelDock\instances`, `models\`, `~/models`, `~/.cache/lm-studio/models`).
 4. Pick a model, choose Context Size, Flash Attention, and KV Cache, optionally check **Also open the GUI in my web browser**, and click **Start**.
 
@@ -62,7 +63,7 @@ Exposed tools:
 ## Menus and tools
 
 - **Models:** Import Model, Model Settings, Download Models Online, Scan Installed Models, Remove Selected Model, Exit. Right-click any row in the model list for quick actions.
-- **Tools:** Preferences (Language, Start on boot, Start minimized, Minimize to tray, Preferred GUI, Download folder, MCP config), Open Web UI, Import from Agent, View Server Logs, GPU / VRAM Usage, Restart Server.
+- **Tools:** Preferences (`General`, `Downloads`, `Server & AI`, `Updates`), Open Web UI, Import from Agent, View Server Logs, GPU / VRAM Usage, Restart Server.
 - **Help:** Quick-Start Guide, Check for updates, About.
 
 ## Languages

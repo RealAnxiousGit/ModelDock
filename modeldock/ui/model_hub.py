@@ -4,27 +4,25 @@ from __future__ import annotations
 
 import threading
 import tkinter as tk
-import uuid
 import webbrowser
 from pathlib import Path
 from tkinter import filedialog, ttk
-from typing import Callable
 
-from .. import APP_NAME
-from ..config import AppConfig, ModelEntry, default_downloads_dir, save_config
-from ..downloader import DownloadManager, DownloadTask
+from ..config import AppConfig, default_downloads_dir, save_config
+from ..downloader import DownloadManager
 from ..hf_api import (
     HFModelSummary,
     HFRepoFile,
     OfflineError,
     TAG_CATEGORY_FILTERS,
     fetch_repo_gguf_files,
+    format_transfer_rate,
+    resolve_download_base_url,
     resolve_hf_token,
     search_gguf_models,
 )
 from ..i18n import tr, trf
 from ..vram import GpuStats, query_gpu_stats
-from ..win32 import MB_ICONERROR, MB_ICONINFORMATION, MB_OK, message_box
 from .dialogs import HFLoginDialog, _apply_dialog_chrome, _reveal_dialog
 from .motion import fade_out_and_destroy
 
@@ -69,17 +67,6 @@ def _matches_param_range(param_b: float | None, size_filter: str) -> bool:
     return True
 
 
-def _parse_vram_limit_mb(label: str, gpu: GpuStats | None) -> int | None:
-    if label == tr("Any"):
-        return None
-    if gpu and label.startswith(tr("Fits GPU")):
-        return gpu.total_mb
-    digits = "".join(ch for ch in label if ch.isdigit())
-    if digits:
-        return int(digits) * 1024
-    return None
-
-
 class ModelHubDialog(tk.Toplevel):
     """Browse, filter, download (with pause/resume), and install GGUF models from Hugging Face."""
 
@@ -88,64 +75,99 @@ class ModelHubDialog(tk.Toplevel):
         parent: tk.Misc,
         cfg: AppConfig,
         downloader: DownloadManager,
-        on_model_installed: Callable[[ModelEntry], None] | None = None,
     ) -> None:
         super().__init__(parent)
         self._cfg = cfg
         self._downloader = downloader
-        self._on_model_installed = on_model_installed
-        self._gpu: GpuStats | None = query_gpu_stats()
+        self._gpu: GpuStats | None = None
         self._models: list[HFModelSummary] = []
         self._repo_files: list[HFRepoFile] = []
         self._repo_mmproj: list[HFRepoFile] = []
         self._selected_summary: HFModelSummary | None = None
         self._poll_job: str | None = None
+        self._debounce_job: str | None = None
         self._search_seq = 0
         self._detail_seq = 0
+        self._vram_label_to_mb: dict[str, int | None] = {}
 
-        _apply_dialog_chrome(self, parent, tr("Download Models Online"), 1040, 680)
-        self.minsize(880, 580)
+        _apply_dialog_chrome(self, parent, tr("Download Models Online"), 1100, 680)
+        self.minsize(940, 580)
 
         self.var_query = tk.StringVar()
         self.var_tag = tk.StringVar(value="All")
         self.var_size = tk.StringVar(value="All")
-        vram_options = self._build_vram_options()
+        self.var_show_nsfw = tk.BooleanVar(value=cfg.settings.show_nsfw_models)
+        vram_options = self._rebuild_vram_options()
         self.var_vram = tk.StringVar(value=vram_options[0])
-        self.var_dest = tk.StringVar(value=cfg.settings.downloads_dir or str(default_downloads_dir()))
         self.var_mmproj = tk.BooleanVar(value=True)
 
         self._build_ui(vram_options)
+        self.var_query.trace_add("write", self._on_query_changed)
         self._update_login_label()
         self._refresh_downloads_tree()
         self._schedule_download_poll()
+        self._refresh_gpu_async()
         self._search_models()
         _reveal_dialog(self)
 
-    def _build_vram_options(self) -> list[str]:
-        opts: list[str] = []
+    def _rebuild_vram_options(self) -> list[str]:
+        opts: list[tuple[str, int | None]] = []
         if self._gpu:
-            opts.append(trf("Fits GPU ({0} GB)", round(self._gpu.total_mb / 1024)))
-        opts.extend(["8 GB", "12 GB", "16 GB", "24 GB", tr("Any")])
-        return opts
+            opts.append((trf("Fits GPU ({0} GB)", round(self._gpu.total_mb / 1024)), self._gpu.total_mb))
+        opts.extend([("8 GB", 8192), ("12 GB", 12288), ("16 GB", 16384), ("24 GB", 24576), (tr("Any"), None)])
+        self._vram_label_to_mb = {lbl: mb for lbl, mb in opts}
+        return [lbl for lbl, _mb in opts]
+
+    def _safe_after(self, fn) -> None:
+        try:
+            self.after(0, fn)
+        except (RuntimeError, tk.TclError):
+            pass
+
+    def _refresh_gpu_async(self) -> None:
+        def worker() -> None:
+            gpu = query_gpu_stats()
+            self._safe_after(lambda: self._apply_gpu_stats(gpu))
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _apply_gpu_stats(self, gpu: GpuStats | None) -> None:
+        if not self.winfo_exists():
+            return
+        self._gpu = gpu
+        old_val = self.var_vram.get()
+        opts = self._rebuild_vram_options()
+        self.cb_vram.configure(values=opts)
+        if old_val not in opts:
+            self.var_vram.set(opts[0])
+        elif gpu and opts[0].startswith(tr("Fits GPU").split("(")[0].strip()):
+            self.var_vram.set(opts[0])
+        gpu_txt = (
+            trf("Detected GPU: {0} ({1} GB free / {2} GB total)", gpu.name, f"{gpu.free_mb / 1024:.1f}", f"{gpu.total_mb / 1024:.1f}")
+            if gpu
+            else tr("No NVIDIA GPU detected")
+        )
+        self.lbl_gpu.configure(text=gpu_txt)
+        if self._repo_files:
+            self._refresh_files_tree()
 
     def _build_ui(self, vram_options: list[str]) -> None:
         root = ttk.Frame(self, padding=10)
         root.pack(fill="both", expand=True)
 
-        # Header filters + HF auth
+        # Header filters + HF auth (instant search without Search button)
         top = ttk.LabelFrame(root, text=tr("Hugging Face Model Hub"), padding=8)
         top.pack(fill="x", pady=(0, 8))
 
         row1 = ttk.Frame(top)
-        row1.pack(fill="x", pady=(0, 6))
+        row1.pack(fill="x")
         self.btn_login = ttk.Button(row1, text=tr("Sign in to Hugging Face"), command=self._open_login)
         self.btn_login.pack(side="left", padx=(0, 10))
 
         ttk.Label(row1, text=tr("Search:")).pack(side="left")
-        ent_search = ttk.Entry(row1, textvariable=self.var_query)
-        ent_search.pack(side="left", fill="x", expand=True, padx=(4, 6))
-        ent_search.bind("<Return>", lambda _e: self._search_models())
-        ttk.Button(row1, text=tr("Search"), width=10, command=self._search_models).pack(side="left", padx=(0, 10))
+        self.ent_search = ttk.Entry(row1, textvariable=self.var_query)
+        self.ent_search.pack(side="left", fill="x", expand=True, padx=(4, 10))
+        self.ent_search.bind("<Return>", self._trigger_immediate_search)
 
         ttk.Label(row1, text=tr("Tag:")).pack(side="left")
         cb_tag = ttk.Combobox(row1, textvariable=self.var_tag, values=list(TAG_CATEGORY_FILTERS.keys()), state="readonly", width=11)
@@ -158,21 +180,9 @@ class ModelHubDialog(tk.Toplevel):
         cb_size.bind("<<ComboboxSelected>>", lambda _e: self._apply_local_filters())
 
         ttk.Label(row1, text=tr("Max VRAM:")).pack(side="left")
-        cb_vram = ttk.Combobox(row1, textvariable=self.var_vram, values=vram_options, state="readonly", width=15)
-        cb_vram.pack(side="left", padx=(4, 0))
-        cb_vram.bind("<<ComboboxSelected>>", lambda _e: self._refresh_files_tree())
-
-        row2 = ttk.Frame(top)
-        row2.pack(fill="x")
-        ttk.Label(row2, text=tr("Save to:")).pack(side="left")
-        ttk.Entry(row2, textvariable=self.var_dest, state="readonly").pack(side="left", fill="x", expand=True, padx=(6, 6))
-        ttk.Button(row2, text=tr("Folder..."), width=10, command=self._pick_dest_folder).pack(side="left")
-        gpu_txt = (
-            trf("Detected GPU: {0} ({1} GB free / {2} GB total)", self._gpu.name, f"{self._gpu.free_mb / 1024:.1f}", f"{self._gpu.total_mb / 1024:.1f}")
-            if self._gpu
-            else tr("No NVIDIA GPU detected")
-        )
-        ttk.Label(row2, text=gpu_txt, foreground="#555555").pack(side="right", padx=(12, 0))
+        self.cb_vram = ttk.Combobox(row1, textvariable=self.var_vram, values=vram_options, state="readonly", width=15)
+        self.cb_vram.pack(side="left", padx=(4, 0))
+        self.cb_vram.bind("<<ComboboxSelected>>", lambda _e: self._refresh_files_tree())
 
         # Content container swaps cleanly between split view and offline view.
         self.content_wrap = ttk.Frame(root)
@@ -191,24 +201,37 @@ class ModelHubDialog(tk.Toplevel):
         self.split = ttk.PanedWindow(self.content_wrap, orient="horizontal")
         self.split.pack(fill="both", expand=True)
 
-        # Left: model search results
+        # Left: model search results with split Repository / Author columns + NSFW toggle
         left = ttk.LabelFrame(self.split, text=tr("Online Models (GGUF)"), padding=6)
-        self.split.add(left, weight=2)
-        m_cols = ("repo", "params", "downloads", "access")
-        self.models_tree = ttk.Treeview(left, columns=m_cols, show="headings", selectmode="browse")
+        self.split.add(left, weight=3)
+        m_wrap = ttk.Frame(left)
+        m_wrap.pack(fill="both", expand=True)
+        m_cols = ("repo", "author", "params", "downloads", "access")
+        self.models_tree = ttk.Treeview(m_wrap, columns=m_cols, show="headings", selectmode="browse")
         self.models_tree.heading("repo", text=tr("Repository"))
+        self.models_tree.heading("author", text=tr("Author"))
         self.models_tree.heading("params", text=tr("Params"))
         self.models_tree.heading("downloads", text=tr("Downloads"))
         self.models_tree.heading("access", text=tr("Access"))
-        self.models_tree.column("repo", width=195, anchor="w")
+        self.models_tree.column("repo", width=190, anchor="w")
+        self.models_tree.column("author", width=115, anchor="w")
         self.models_tree.column("params", width=55, anchor="center")
         self.models_tree.column("downloads", width=78, anchor="e")
         self.models_tree.column("access", width=68, anchor="center")
-        m_scroll = ttk.Scrollbar(left, orient="vertical", command=self.models_tree.yview)
+        m_scroll = ttk.Scrollbar(m_wrap, orient="vertical", command=self.models_tree.yview)
         self.models_tree.configure(yscrollcommand=m_scroll.set)
         self.models_tree.pack(side="left", fill="both", expand=True)
         m_scroll.pack(side="right", fill="y")
         self.models_tree.bind("<<TreeviewSelect>>", lambda _e: self._on_model_selected())
+
+        left_foot = ttk.Frame(left, padding=(0, 6, 0, 0))
+        left_foot.pack(fill="x")
+        ttk.Checkbutton(
+            left_foot,
+            text=tr("Show NSFW models"),
+            variable=self.var_show_nsfw,
+            command=self._on_nsfw_toggled,
+        ).pack(side="left")
 
         # Right: card details + GGUF quantization files
         right = ttk.LabelFrame(self.split, text=tr("Model Details & Quantizations"), padding=6)
@@ -263,11 +286,11 @@ class ModelHubDialog(tk.Toplevel):
         self.dl_tree.heading("eta", text=tr("ETA"))
         self.dl_tree.heading("status", text=tr("Status"))
         self.dl_tree.column("file", width=230, anchor="w")
-        self.dl_tree.column("progress", width=155, anchor="w")
-        self.dl_tree.column("net", width=90, anchor="e")
-        self.dl_tree.column("disk", width=90, anchor="e")
+        self.dl_tree.column("progress", width=165, anchor="w")
+        self.dl_tree.column("net", width=95, anchor="e")
+        self.dl_tree.column("disk", width=95, anchor="e")
         self.dl_tree.column("eta", width=70, anchor="center")
-        self.dl_tree.column("status", width=190, anchor="w")
+        self.dl_tree.column("status", width=210, anchor="w")
         dl_scroll = ttk.Scrollbar(dl_wrap, orient="vertical", command=self.dl_tree.yview)
         self.dl_tree.configure(yscrollcommand=dl_scroll.set)
         self.dl_tree.pack(side="left", fill="x", expand=True)
@@ -278,6 +301,8 @@ class ModelHubDialog(tk.Toplevel):
         dl_btns.pack(fill="x")
         self.lbl_status = ttk.Label(dl_btns, text=tr("Ready"))
         self.lbl_status.pack(side="left")
+        self.lbl_gpu = ttk.Label(dl_btns, text=tr("Detecting GPU..."), foreground="#555555")
+        self.lbl_gpu.pack(side="left", padx=(14, 0))
         ttk.Button(dl_btns, text=tr("Close"), width=10, command=self._close).pack(side="right")
         self.btn_dl_cancel = ttk.Button(dl_btns, text=tr("Cancel Download"), state="disabled", command=self._cancel_dl)
         self.btn_dl_cancel.pack(side="right", padx=(0, 6))
@@ -311,12 +336,29 @@ class ModelHubDialog(tk.Toplevel):
             on_authenticated=on_auth,
         )
 
-    def _pick_dest_folder(self) -> None:
-        folder = filedialog.askdirectory(parent=self, title=tr("Select Models Download Directory"))
-        if folder:
-            self.var_dest.set(folder)
-            self._cfg.settings.downloads_dir = folder
-            save_config(self._cfg)
+    def _on_query_changed(self, *_args) -> None:
+        if self._debounce_job is not None:
+            try:
+                self.after_cancel(self._debounce_job)
+            except Exception:
+                pass
+            self._debounce_job = None
+        if self.winfo_exists():
+            self._debounce_job = self.after(300, self._search_models)
+
+    def _trigger_immediate_search(self, _event=None) -> None:
+        if self._debounce_job is not None:
+            try:
+                self.after_cancel(self._debounce_job)
+            except Exception:
+                pass
+            self._debounce_job = None
+        self._search_models()
+
+    def _on_nsfw_toggled(self) -> None:
+        self._cfg.settings.show_nsfw_models = self.var_show_nsfw.get()
+        save_config(self._cfg)
+        self._apply_local_filters()
 
     def _show_offline(self, show: bool) -> None:
         if show:
@@ -327,6 +369,7 @@ class ModelHubDialog(tk.Toplevel):
             self.split.pack(fill="both", expand=True)
 
     def _search_models(self) -> None:
+        self._debounce_job = None
         self._search_seq += 1
         seq = self._search_seq
         query = self.var_query.get().strip()
@@ -338,11 +381,11 @@ class ModelHubDialog(tk.Toplevel):
         def worker() -> None:
             try:
                 results = search_gguf_models(query=query, tag=tag, limit=45, token=token)
-                self.after(0, lambda: self._on_search_done(seq, results, None))
+                self._safe_after(lambda: self._on_search_done(seq, results, None))
             except OfflineError as exc:
-                self.after(0, lambda: self._on_search_done(seq, [], exc))
+                self._safe_after(lambda err=exc: self._on_search_done(seq, [], err))
             except Exception as exc:
-                self.after(0, lambda: self._on_search_done(seq, [], exc))
+                self._safe_after(lambda err=exc: self._on_search_done(seq, [], err))
 
         threading.Thread(target=worker, daemon=True).start()
 
@@ -361,11 +404,16 @@ class ModelHubDialog(tk.Toplevel):
 
     def _apply_local_filters(self) -> None:
         size_filter = self.var_size.get()
+        show_nsfw = self.var_show_nsfw.get()
+        prev_selected = self._selected_summary.repo_id if self._selected_summary else None
         for item in self.models_tree.get_children():
             self.models_tree.delete(item)
 
         shown = 0
+        still_visible = False
         for m in self._models:
+            if m.is_nsfw and not show_nsfw:
+                continue
             if not _matches_param_range(m.param_b, size_filter):
                 continue
             param_txt = f"{m.param_b:g}B" if m.param_b is not None else "-"
@@ -374,9 +422,21 @@ class ModelHubDialog(tk.Toplevel):
                 "",
                 "end",
                 iid=m.repo_id,
-                values=(m.repo_id, param_txt, f"{m.downloads:,}", access_txt),
+                values=(m.repo_name, m.author, param_txt, f"{m.downloads:,}", access_txt),
             )
+            if m.repo_id == prev_selected:
+                still_visible = True
             shown += 1
+
+        if still_visible and prev_selected and self.models_tree.exists(prev_selected):
+            self.models_tree.selection_set(prev_selected)
+        else:
+            self._selected_summary = None
+            self._repo_files = []
+            self._repo_mmproj = []
+            self._refresh_files_tree()
+            self._set_description(tr("Select a model on the left to inspect its GGUF files and VRAM fit."))
+
         self.lbl_status.configure(text=trf("Showing {0} GGUF repositories", shown))
 
     def _on_model_selected(self) -> None:
@@ -399,9 +459,9 @@ class ModelHubDialog(tk.Toplevel):
         def worker() -> None:
             try:
                 files, mmprojs, readme = fetch_repo_gguf_files(repo_id, token=token)
-                self.after(0, lambda: self._on_details_loaded(seq, summary, files, mmprojs, readme, None))
+                self._safe_after(lambda: self._on_details_loaded(seq, summary, files, mmprojs, readme, None))
             except Exception as exc:
-                self.after(0, lambda: self._on_details_loaded(seq, summary, [], [], "", exc))
+                self._safe_after(lambda err=exc: self._on_details_loaded(seq, summary, [], [], "", err))
 
         threading.Thread(target=worker, daemon=True).start()
 
@@ -450,7 +510,7 @@ class ModelHubDialog(tk.Toplevel):
         for item in self.files_tree.get_children():
             self.files_tree.delete(item)
 
-        limit_mb = _parse_vram_limit_mb(self.var_vram.get(), self._gpu)
+        limit_mb = self._vram_label_to_mb.get(self.var_vram.get())
         for idx, f in enumerate(self._repo_files):
             if limit_mb is not None and f.estimated_vram_mb > limit_mb:
                 continue
@@ -489,64 +549,61 @@ class ModelHubDialog(tk.Toplevel):
         if not sel or not self._selected_summary:
             return
         file_obj = self._repo_files[int(sel[0])]
-        dest_root = Path(self.var_dest.get().strip() or str(default_downloads_dir()))
+        default_root = Path(self._cfg.settings.downloads_dir or str(default_downloads_dir()))
+        if self._cfg.settings.prompt_download_location:
+            try:
+                default_root.mkdir(parents=True, exist_ok=True)
+            except OSError:
+                pass
+            init_dir = default_root if default_root.is_dir() else (default_root.parent if default_root.parent.is_dir() else Path.home())
+            chosen = filedialog.askdirectory(
+                parent=self,
+                title=tr("Select Models Download Directory"),
+                initialdir=str(init_dir),
+            )
+            if not chosen:
+                return
+            dest_root = Path(chosen)
+        else:
+            dest_root = default_root
+
         safe_repo = self._selected_summary.repo_id.replace("/", "__")
         dest_dir = dest_root / safe_repo
         dest_file = dest_dir / Path(file_obj.filename).name
 
+        base_url = resolve_download_base_url(
+            self._cfg.settings.download_server,
+            self._cfg.settings.custom_download_mirror,
+            gated=self._selected_summary.gated,
+        )
+        official_url = file_obj.download_url
+        primary_url = official_url.replace("https://huggingface.co", base_url, 1) if official_url.startswith("https://huggingface.co") else official_url
+        fallback_url = official_url if primary_url != official_url else ""
+
         mm_url = ""
+        mm_fallback = ""
         mm_dest: Path | None = None
         if self._repo_mmproj and self.var_mmproj.get():
             mm_obj = self._repo_mmproj[0]
-            mm_url = mm_obj.download_url
+            mm_official = mm_obj.download_url
+            mm_url = mm_official.replace("https://huggingface.co", base_url, 1) if mm_official.startswith("https://huggingface.co") else mm_official
+            mm_fallback = mm_official if mm_url != mm_official else ""
             mm_dest = dest_dir / Path(mm_obj.filename).name
 
-        self._cfg.settings.downloads_dir = str(dest_root)
-        save_config(self._cfg)
-
-        self._downloader.set_on_complete(self._handle_download_completed)
         self._downloader.start_download(
             repo_id=self._selected_summary.repo_id,
             filename=file_obj.filename,
-            url=file_obj.download_url,
+            url=primary_url,
             dest_path=dest_file,
             total_bytes=file_obj.size_bytes,
+            fallback_url=fallback_url,
             mmproj_url=mm_url,
             mmproj_dest=mm_dest,
+            mmproj_fallback_url=mm_fallback,
             token=self._cfg.settings.hf_token,
         )
         self._refresh_downloads_tree()
         self.lbl_status.configure(text=trf("Started download: {0}", Path(file_obj.filename).name))
-
-    def _handle_download_completed(self, task: DownloadTask) -> None:
-        # Install into ModelDock config cleanly on completion.
-        dest = Path(task.dest_path)
-        if dest.is_file():
-            norm_dest = str(dest.resolve()).lower()
-            already = any(str(Path(m.path).resolve()).lower() == norm_dest for m in self._cfg.models if m.path)
-            if not already:
-                entry = ModelEntry(
-                    id=str(uuid.uuid4()),
-                    name=dest.stem,
-                    kind="llama-cpp",
-                    path=str(dest),
-                    mmproj_path=task.mmproj_dest if task.mmproj_dest and Path(task.mmproj_dest).is_file() else "",
-                    default_context=32768,
-                    n_gpu_layers=99,
-                    low_vram_layers=22,
-                    flash_attn=True,
-                    cache_type_k="q8_0",
-                    cache_type_v="q8_0",
-                    use_vision=bool(task.mmproj_dest and Path(task.mmproj_dest).is_file()),
-                    use_mtp=False,
-                    port=self._cfg.settings.default_port,
-                )
-                self._cfg.models.append(entry)
-                save_config(self._cfg)
-                if self._on_model_installed:
-                    self.after(0, lambda e=entry: self._on_model_installed(e))
-        if self.winfo_exists():
-            self.after(0, lambda: self.lbl_status.configure(text=trf("Installed model: {0}", dest.stem)))
 
     def _view_on_hf(self) -> None:
         if self._selected_summary:
@@ -558,6 +615,7 @@ class ModelHubDialog(tk.Toplevel):
         sel = self.dl_tree.selection()
         selected_id = sel[0] if sel else None
         tasks = self._downloader.list_tasks()
+        rate_unit = self._cfg.settings.download_rate_unit
 
         for item in self.dl_tree.get_children():
             self.dl_tree.delete(item)
@@ -565,8 +623,8 @@ class ModelHubDialog(tk.Toplevel):
         for t in reversed(tasks):
             pct = (t.bytes_downloaded / t.total_bytes * 100.0) if t.total_bytes > 0 else 0.0
             prog = f"{pct:.1f}% ({_format_size(t.bytes_downloaded)} / {_format_size(t.total_bytes)})"
-            net_s = f"{t.net_mb_s:.1f} MB/s" if t.status == "downloading" else "-"
-            disk_s = f"{t.disk_mb_s:.1f} MB/s" if t.status == "downloading" else "-"
+            net_s = format_transfer_rate(t.net_mb_s, rate_unit) if t.status == "downloading" else "-"
+            disk_s = format_transfer_rate(t.disk_mb_s, rate_unit) if t.status == "downloading" else "-"
             eta_s = _format_eta(t.eta_seconds) if t.status == "downloading" else "-"
             status_txt = t.error if (t.error and t.status in ("paused", "error")) else tr(t.status.capitalize())
             self.dl_tree.insert("", "end", iid=t.task_id, values=(t.filename, prog, net_s, disk_s, eta_s, status_txt))
@@ -590,20 +648,19 @@ class ModelHubDialog(tk.Toplevel):
     def _pause_dl(self) -> None:
         sel = self.dl_tree.selection()
         if sel:
-            self._downloader.pause(sel[0])
+            self._downloader.pause(sel[0], wait=False)
             self._refresh_downloads_tree()
 
     def _resume_dl(self) -> None:
         sel = self.dl_tree.selection()
         if sel:
-            self._downloader.set_on_complete(self._handle_download_completed)
             self._downloader.resume(sel[0], token=self._cfg.settings.hf_token)
             self._refresh_downloads_tree()
 
     def _cancel_dl(self) -> None:
         sel = self.dl_tree.selection()
         if sel:
-            self._downloader.cancel(sel[0], delete_part=True)
+            self._downloader.cancel(sel[0], delete_part=True, wait=False)
             self._refresh_downloads_tree()
 
     def _schedule_download_poll(self) -> None:
@@ -615,20 +672,20 @@ class ModelHubDialog(tk.Toplevel):
         self._refresh_downloads_tree()
         self._schedule_download_poll()
 
+    def _cancel_timers(self) -> None:
+        for attr in ("_poll_job", "_debounce_job"):
+            job = getattr(self, attr, None)
+            if job is not None:
+                try:
+                    self.after_cancel(job)
+                except Exception:
+                    pass
+                setattr(self, attr, None)
+
     def _close(self) -> None:
-        if self._poll_job is not None:
-            try:
-                self.after_cancel(self._poll_job)
-            except Exception:
-                pass
-            self._poll_job = None
+        self._cancel_timers()
         fade_out_and_destroy(self, 105)
 
     def destroy(self) -> None:
-        if self._poll_job is not None:
-            try:
-                self.after_cancel(self._poll_job)
-            except Exception:
-                pass
-            self._poll_job = None
+        self._cancel_timers()
         super().destroy()
