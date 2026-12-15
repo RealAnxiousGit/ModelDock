@@ -683,6 +683,51 @@ class TestModelDockCore(unittest.TestCase):
             save_config(cfg, p)
             self.assertEqual(load_config(p).settings.theme, "dark")
 
+    def test_custom_data_dir_routes_config_state_logs_and_downloads(self) -> None:
+        import os
+        from modeldock import config as cfg_mod, runner as run_mod
+
+        with tempfile.TemporaryDirectory() as tmp:
+            custom_root = Path(tmp) / "CustomModelDock"
+            old_env = os.environ.get("MODELDOCK_DATA_DIR")
+            os.environ["MODELDOCK_DATA_DIR"] = str(custom_root)
+            try:
+                self.assertEqual(cfg_mod.data_dir(), custom_root)
+                self.assertEqual(cfg_mod.config_dir(), custom_root)
+                self.assertEqual(cfg_mod.config_file(), custom_root / "config.json")
+                self.assertEqual(cfg_mod.default_downloads_dir(), custom_root / "instances")
+                self.assertEqual(run_mod.shared_state_file(), custom_root / "state" / "server.json")
+                self.assertEqual(
+                    run_mod.log_files(),
+                    (custom_root / "logs" / "llama-server.log", custom_root / "logs" / "llama-server.err.log"),
+                )
+                mgr = DownloadManager()
+                self.assertEqual(mgr._state_file, custom_root / "downloads.json")
+            finally:
+                if old_env is None:
+                    os.environ.pop("MODELDOCK_DATA_DIR", None)
+                else:
+                    os.environ["MODELDOCK_DATA_DIR"] = old_env
+
+    def test_shortcut_app_user_model_id_roundtrip(self) -> None:
+        import sys
+        from modeldock.win32 import APP_USER_MODEL_ID, read_shortcut_app_id, write_shortcut_app_id
+
+        with tempfile.TemporaryDirectory() as tmp:
+            lnk = Path(tmp) / "ModelDockTest.lnk"
+            exe = Path(sys.executable).resolve()
+            ok = write_shortcut_app_id(
+                lnk,
+                app_id=APP_USER_MODEL_ID,
+                target_path=exe,
+                working_dir=exe.parent,
+                icon_location=f"{exe},0",
+                description="Test shortcut",
+            )
+            self.assertTrue(ok)
+            self.assertTrue(lnk.is_file())
+            self.assertEqual(read_shortcut_app_id(lnk), APP_USER_MODEL_ID)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -24,6 +24,7 @@ ModelDock gives you one pin-to-taskbar Windows app to pick a local model, downlo
   - Yellow: active context window is filling up (default threshold: 75%).
 - **Persistent background state:** Servers run detached from the UI. Closing or minimizing ModelDock leaves your model running; reopening it keeps the primary button on **Stop**.
 - **Built-in `ModelDock-Tools` MCP server:** Connect an MCP-compatible AI assistant to inspect GPU VRAM, edit model settings, calculate GPU-appropriate defaults, and start or stop local servers over stdio (`ModelDock.exe --mcp`).
+- **Portable custom data directory & clean taskbar pinning:** Set `MODELDOCK_DATA_DIR`, place a `modeldock-data-dir.txt` file next to `ModelDock.exe`, or set `HKCU\Software\ModelDock\DataDir` to keep all configs, GUI state, logs, caches, and downloaded model `instances` on another drive. Explicit `AppUserModelID` binding keeps pinned taskbar shortcuts grouped onto a single icon.
 - **Native Windows feel:** Win32 dialogs, **System / Light / Dark (Night Mode)** theme support with Windows 11 dark title bars, smooth fade transitions on windows, dialogs, menus, and right-click context menus (respecting Windows Animation Effects), Start-on-boot registry toggle, GitHub Releases updater, and 12 built-in languages.
 
 ## Quick start (Windows)

@@ -7,6 +7,7 @@ import os
 import shutil
 import sys
 import uuid
+import winreg
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
@@ -14,6 +15,8 @@ from typing import Any
 from . import DEFAULT_REPO
 
 DEFAULT_WEB_GUI_URL = "http://127.0.0.1:8080"
+DATA_DIR_REG_PATH = r"Software\ModelDock"
+DATA_DIR_SIDECAR_NAME = "modeldock-data-dir.txt"
 
 CONTEXT_OPTIONS: tuple[tuple[str, int], ...] = (
     ("8K", 8192),
@@ -34,10 +37,90 @@ def app_base_dir() -> Path:
     return Path(__file__).resolve().parent.parent
 
 
+def custom_data_dir() -> Path | None:
+    env_dir = os.environ.get("MODELDOCK_DATA_DIR", "").strip()
+    if env_dir:
+        return Path(env_dir).expanduser()
+
+    sidecar = app_base_dir() / DATA_DIR_SIDECAR_NAME
+    if sidecar.is_file():
+        try:
+            for line in sidecar.read_text(encoding="utf-8", errors="ignore").splitlines():
+                cleaned = line.strip()
+                if cleaned and not cleaned.startswith("#"):
+                    return Path(cleaned).expanduser()
+        except OSError:
+            pass
+
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, DATA_DIR_REG_PATH, 0, winreg.KEY_READ) as key:
+            val, _typ = winreg.QueryValueEx(key, "DataDir")
+            cleaned = str(val or "").strip()
+            if cleaned:
+                return Path(cleaned).expanduser()
+    except OSError:
+        pass
+    return None
+
+
+def set_custom_data_dir(new_dir: Path | None) -> None:
+    val = str(new_dir) if new_dir else ""
+    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, DATA_DIR_REG_PATH) as key:
+        if val:
+            winreg.SetValueEx(key, "DataDir", 0, winreg.REG_SZ, val)
+        else:
+            try:
+                winreg.DeleteValue(key, "DataDir")
+            except FileNotFoundError:
+                pass
+
+    sidecar = app_base_dir() / DATA_DIR_SIDECAR_NAME
+    if sidecar.is_file() or getattr(sys, "frozen", False):
+        if val:
+            sidecar.write_text(val + "\n", encoding="utf-8")
+        elif sidecar.is_file():
+            sidecar.unlink()
+
+
+def data_dir() -> Path:
+    custom = custom_data_dir()
+    if custom is not None:
+        path = custom
+    else:
+        appdata = os.environ.get("APPDATA")
+        base = Path(appdata) if appdata else (Path.home() / "AppData" / "Roaming")
+        path = base / "ModelDock"
+    try:
+        path.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        pass
+    return path
+
+
 def config_dir() -> Path:
-    appdata = os.environ.get("APPDATA")
-    base = Path(appdata) if appdata else (Path.home() / "AppData" / "Roaming")
-    path = base / "ModelDock"
+    return data_dir()
+
+
+def state_dir() -> Path:
+    path = data_dir() / "state"
+    try:
+        path.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        pass
+    return path
+
+
+def logs_dir() -> Path:
+    path = data_dir() / "logs"
+    try:
+        path.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        pass
+    return path
+
+
+def cache_dir() -> Path:
+    path = data_dir() / "cache"
     try:
         path.mkdir(parents=True, exist_ok=True)
     except OSError:
@@ -50,21 +133,29 @@ def config_file() -> Path:
 
 
 def default_sync_dir() -> Path:
-    return config_dir() / "synced-context"
+    return data_dir() / "synced-context"
 
 
 def default_downloads_dir() -> Path:
+    custom = custom_data_dir()
+    if custom is not None:
+        return custom / "instances"
     return Path.home() / "Documents" / "ModelDock" / "instances"
 
 
 def detect_preferred_gui() -> tuple[str, str]:
     base = app_base_dir()
-    for candidate in (
+    droot = data_dir()
+    candidates = [
+        droot / "gui" / "Start-OpenWebUI.bat",
+        droot / "Start-OpenWebUI.bat",
+        droot / "gui" / "open-webui" / ".venv" / "Scripts" / "open-webui.exe",
         base / "Start-OpenWebUI.bat",
         base.parent / "Start-OpenWebUI.bat",
         base / "open-webui" / ".venv" / "Scripts" / "open-webui.exe",
         base.parent / "open-webui" / ".venv" / "Scripts" / "open-webui.exe",
-    ):
+    ]
+    for candidate in candidates:
         if candidate.is_file():
             return str(candidate.resolve()), "http://127.0.0.1:3080"
     on_path = shutil.which("open-webui") or shutil.which("open-webui.exe")
@@ -79,13 +170,22 @@ def detect_llama_server_path() -> str:
         return str(Path(on_path).resolve())
 
     base = app_base_dir()
+    droot = data_dir()
     candidates = [
+        droot / "bin" / "llama-cpp" / "llama-server.exe",
+        droot / "llama-server.exe",
         base / "bin" / "llama-cpp" / "llama-server.exe",
         base / "llama-server.exe",
         base.parent / "bin" / "llama-cpp" / "llama-server.exe",
         Path(os.environ.get("LOCALAPPDATA", "")) / "llama.cpp" / "llama-server.exe",
         Path("C:/Program Files/llama.cpp/llama-server.exe"),
     ]
+    inst_dir = droot / "instances"
+    if inst_dir.is_dir():
+        try:
+            candidates.extend(sorted(inst_dir.glob("*/bin/llama-cpp/llama-server.exe")))
+        except OSError:
+            pass
     for c in candidates:
         if c.is_file():
             return str(c.resolve())

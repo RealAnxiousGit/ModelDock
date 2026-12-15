@@ -15,11 +15,17 @@ def main() -> None:
     if wake_existing_instance():
         return
 
-    from modeldock.win32 import enable_dpi_awareness, set_app_user_model_id
+    from pathlib import Path
+    from modeldock.win32 import enable_dpi_awareness, set_app_user_model_id, sync_taskbar_pinned_shortcut
     from modeldock.ui.main_window import MainWindow
 
     enable_dpi_awareness()
     set_app_user_model_id()
+    if getattr(sys, "frozen", False):
+        try:
+            sync_taskbar_pinned_shortcut(Path(sys.executable).resolve())
+        except Exception:
+            pass
     app = MainWindow()
     app.mainloop()
 

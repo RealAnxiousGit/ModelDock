@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from typing import Callable
 
 from .theme import current_palette
+from ..win32 import apply_window_app_id
 
 SPI_GETCLIENTAREAANIMATION = 0x1042
 DWMWA_TRANSITIONS_FORCEDISABLED = 3
@@ -65,6 +66,8 @@ def apply_win11_chrome(win: tk.Misc, small_corners: bool = False, dark: bool | N
             dwmapi.DwmSetWindowAttribute(
                 hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE_OLD, ctypes.byref(dark_val), ctypes.sizeof(dark_val)
             )
+        if not small_corners:
+            apply_window_app_id(hwnd)
     except Exception:
         pass
 

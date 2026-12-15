@@ -16,7 +16,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from .config import AppSettings, ModelEntry, app_base_dir, config_dir
+from .config import AppSettings, ModelEntry, app_base_dir, cache_dir, config_dir, logs_dir, state_dir
 
 CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 CREATE_NEW_PROCESS_GROUP = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
@@ -37,16 +37,11 @@ class RunningState:
 
 
 def shared_state_file() -> Path:
-    base = app_base_dir()
-    for candidate_root in (base, base.parent):
-        state_dir = candidate_root / ".state"
-        if state_dir.is_dir():
-            return state_dir / "server.json"
-    return config_dir() / "server.json"
+    return state_dir() / "server.json"
 
 
 def log_files() -> tuple[Path, Path]:
-    base = shared_state_file().parent
+    base = logs_dir()
     return base / "llama-server.log", base / "llama-server.err.log"
 
 
@@ -223,7 +218,7 @@ def start_model_server(
     out_log, err_log = log_files()
 
     env = os.environ.copy()
-    cuda_cache = state_path.parent / "cuda-cache"
+    cuda_cache = cache_dir() / "cuda-cache"
     cuda_cache.mkdir(parents=True, exist_ok=True)
     env["CUDA_CACHE_PATH"] = str(cuda_cache)
     env["CUDA_CACHE_MAXSIZE"] = "2147483648"
@@ -372,8 +367,14 @@ def open_web_gui(settings: AppSettings, model: ModelEntry | None = None) -> None
             )
             return
         if target_path.name.lower() in {"open-webui.exe", "open-webui"}:
+            sibling_py = target_path.with_name("python.exe")
+            cmd = (
+                [str(sibling_py), "-c", "import sys; from open_webui import app; sys.exit(app())", "serve"]
+                if sibling_py.is_file()
+                else [str(target_path), "serve"]
+            )
             subprocess.Popen(
-                [str(target_path), "serve"],
+                cmd,
                 cwd=str(target_path.parent),
                 creationflags=CREATE_NEW_PROCESS_GROUP | DETACHED_PROCESS | CREATE_NO_WINDOW,
             )
