@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shlex
 import socket
 import subprocess
@@ -204,6 +205,26 @@ def build_llama_args(
     return args
 
 
+_SPLIT_SHARD_RE = re.compile(r"-(\d{5})-of-(\d{5})\.gguf$", re.IGNORECASE)
+
+
+def _missing_split_shards(model_path: Path) -> list[str]:
+    """Return missing sibling split-GGUF filenames when `model_path` is sharded."""
+    match = _SPLIT_SHARD_RE.search(model_path.name)
+    if not match:
+        return []
+    total_shards = int(match.group(2))
+    if total_shards <= 1:
+        return []
+    prefix = model_path.name[: match.start()]
+    missing: list[str] = []
+    for idx in range(1, total_shards + 1):
+        shard_name = f"{prefix}-{idx:05d}-of-{total_shards:05d}.gguf"
+        if not (model_path.parent / shard_name).is_file():
+            missing.append(shard_name)
+    return missing
+
+
 def start_model_server(
     model: ModelEntry,
     settings: AppSettings,
@@ -233,6 +254,12 @@ def start_model_server(
             )
         if not Path(model.path).is_file():
             raise FileNotFoundError(f"Model file not found: {model.path}")
+        missing_shards = _missing_split_shards(Path(model.path))
+        if missing_shards:
+            raise FileNotFoundError(
+                f"Missing split GGUF shard(s): {', '.join(missing_shards)}. "
+                f"Re-download the model or place all shards in {Path(model.path).parent}."
+            )
         cmd = build_llama_args(model, settings, context_tokens, low_vram_mode)
         cwd = str(Path(model.path).parent if Path(model.path).parent.is_dir() else config_dir())
         health_url = f"{endpoint}/health"

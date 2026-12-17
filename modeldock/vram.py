@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import urllib.request
 from dataclasses import dataclass
@@ -74,6 +75,26 @@ def query_gpu_stats() -> GpuStats | None:
         return None
 
 
+_SPLIT_SHARD_RE = re.compile(r"-(\d{5})-of-(\d{5})\.gguf$", re.IGNORECASE)
+
+
+def _gguf_total_size_bytes(path: Path) -> int:
+    """Return total byte size across all shards if `path` is a split GGUF."""
+    match = _SPLIT_SHARD_RE.search(path.name)
+    if match:
+        total_shards = int(match.group(2))
+        if total_shards > 1:
+            prefix = path.name[: match.start()]
+            total = 0
+            for idx in range(1, total_shards + 1):
+                candidate = path.parent / f"{prefix}-{idx:05d}-of-{total_shards:05d}.gguf"
+                if candidate.is_file():
+                    total += candidate.stat().st_size
+            if total > 0:
+                return total
+    return path.stat().st_size
+
+
 def estimate_required_vram_mb(
     model: ModelEntry,
     context_tokens: int,
@@ -89,7 +110,7 @@ def estimate_required_vram_mb(
 
     file_mb = 6400
     if model.path and Path(model.path).is_file():
-        file_mb = int(Path(model.path).stat().st_size / (1024 * 1024))
+        file_mb = int(_gguf_total_size_bytes(Path(model.path)) / (1024 * 1024))
 
     # Partial GPU offload in low-VRAM mode scales weight footprint by offloaded layer ratio.
     if low_vram_mode:

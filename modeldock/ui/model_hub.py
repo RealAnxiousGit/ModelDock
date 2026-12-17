@@ -634,6 +634,21 @@ class ModelHubDialog(tk.Toplevel):
             mm_fallback = mm_official if mm_url != mm_official else ""
             mm_dest = dest_dir / Path(mm_obj.filename).name
 
+        extra_files: list[dict[str, object]] = []
+        for shard_rel, shard_official, shard_size in file_obj.extra_shards:
+            shard_url = (
+                shard_official.replace("https://huggingface.co", base_url, 1)
+                if shard_official.startswith("https://huggingface.co")
+                else shard_official
+            )
+            shard_fallback = shard_official if shard_url != shard_official else ""
+            extra_files.append({
+                "url": shard_url,
+                "fallback_url": shard_fallback,
+                "dest_path": str(dest_dir / Path(shard_rel).name),
+                "total_bytes": int(shard_size or 0),
+            })
+
         self._downloader.start_download(
             repo_id=self._selected_summary.repo_id,
             filename=file_obj.filename,
@@ -644,6 +659,7 @@ class ModelHubDialog(tk.Toplevel):
             mmproj_url=mm_url,
             mmproj_dest=mm_dest,
             mmproj_fallback_url=mm_fallback,
+            extra_files=extra_files,
             token=self._cfg.settings.hf_token,
         )
         self._refresh_downloads_tree()

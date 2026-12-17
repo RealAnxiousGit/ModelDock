@@ -99,6 +99,7 @@ class HFRepoFile:
     quant_label: str
     is_mmproj: bool
     estimated_vram_mb: int
+    extra_shards: list[tuple[str, str, int]] = field(default_factory=list)
 
 
 def _is_hf_official_host(url: str) -> bool:
@@ -330,30 +331,56 @@ def fetch_repo_gguf_files(
     model_files: list[HFRepoFile] = []
     mmproj_files: list[HFRepoFile] = []
 
+    def _download_url_for(rel_path: str) -> str:
+        return f"{dl_root}/{quoted_repo}/resolve/main/{urllib.parse.quote(rel_path, safe='/')}?download=true"
+
+    gguf_entries: list[tuple[str, int]] = []
+    split_groups: dict[tuple[str, int], dict[int, tuple[str, int]]] = {}
     for entry in entries if isinstance(entries, list) else []:
         if entry.get("type") != "file":
             continue
         rel_path = str(entry.get("path") or "")
         if not rel_path.lower().endswith(".gguf"):
             continue
-        # Skip secondary split shards (> part 00001) to avoid broken single-file downloads.
-        shard = _SPLIT_SHARD_RE.search(rel_path)
-        if shard and int(shard.group(1)) > 1:
-            continue
-
         size_bytes = int(entry.get("size") or (entry.get("lfs") or {}).get("size") or 0)
-        size_mb = max(1, int(size_bytes / (1024 * 1024)))
+        gguf_entries.append((rel_path, size_bytes))
+        shard = _SPLIT_SHARD_RE.search(rel_path)
+        if shard:
+            shard_num = int(shard.group(1))
+            total_shards = int(shard.group(2))
+            group_key = (rel_path[: shard.start()], total_shards)
+            split_groups.setdefault(group_key, {})[shard_num] = (rel_path, size_bytes)
+
+    for rel_path, size_bytes in gguf_entries:
+        extra_shards: list[tuple[str, str, int]] = []
+        total_size = size_bytes
+        shard = _SPLIT_SHARD_RE.search(rel_path)
+        if shard:
+            shard_num = int(shard.group(1))
+            if shard_num > 1:
+                continue
+            total_shards = int(shard.group(2))
+            group = split_groups.get((rel_path[: shard.start()], total_shards), {})
+            for s_num in sorted(group):
+                if s_num <= 1:
+                    continue
+                s_rel, s_size = group[s_num]
+                extra_shards.append((s_rel, _download_url_for(s_rel), s_size))
+                total_size += s_size
+
+        size_mb = max(1, int(total_size / (1024 * 1024)))
         est_vram_mb = int(size_mb * 1.18) + 900
-        dl_url = f"{dl_root}/{quoted_repo}/resolve/main/{urllib.parse.quote(rel_path, safe='/')}?download=true"
+        dl_url = _download_url_for(rel_path)
         name = Path(rel_path).name
         is_mmproj = "mmproj" in name.lower()
         item = HFRepoFile(
             filename=rel_path,
-            size_bytes=size_bytes,
+            size_bytes=total_size,
             download_url=dl_url,
             quant_label="mmproj" if is_mmproj else _extract_quant_label(name),
             is_mmproj=is_mmproj,
             estimated_vram_mb=est_vram_mb,
+            extra_shards=extra_shards,
         )
         if is_mmproj:
             mmproj_files.append(item)

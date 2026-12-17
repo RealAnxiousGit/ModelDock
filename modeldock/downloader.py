@@ -10,7 +10,7 @@ import time
 import urllib.error
 import urllib.request
 import uuid
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Callable
 
@@ -30,6 +30,7 @@ class DownloadTask:
     mmproj_url: str = ""
     mmproj_dest: str = ""
     mmproj_fallback_url: str = ""
+    extra_files: list[dict[str, Any]] = field(default_factory=list)
     bytes_downloaded: int = 0
     total_bytes: int = 0
     status: str = "paused"  # "downloading" | "paused" | "completed" | "cancelled" | "error"
@@ -97,9 +98,22 @@ class DownloadManager:
             raw = json.loads(self._state_file.read_text(encoding="utf-8"))
             for item in raw if isinstance(raw, list) else []:
                 task = DownloadTask.from_dict(item)
-                part_file = Path(task.dest_path + ".part")
-                if task.status != "completed" and part_file.is_file():
-                    task.bytes_downloaded = part_file.stat().st_size
+                if task.status != "completed":
+                    total_so_far = 0
+                    file_paths = [task.dest_path] + [
+                        str(e.get("dest_path") or "")
+                        for e in task.extra_files
+                        if isinstance(e, dict) and e.get("dest_path")
+                    ]
+                    for fp in file_paths:
+                        p = Path(fp)
+                        part = Path(fp + ".part")
+                        if part.is_file():
+                            total_so_far += part.stat().st_size
+                        elif p.is_file():
+                            total_so_far += p.stat().st_size
+                    if total_so_far > 0:
+                        task.bytes_downloaded = total_so_far
                 self._tasks[task.task_id] = task
         except Exception:
             self._tasks = {}
@@ -131,6 +145,7 @@ class DownloadManager:
         mmproj_url: str = "",
         mmproj_dest: Path | None = None,
         mmproj_fallback_url: str = "",
+        extra_files: list[dict[str, Any]] | None = None,
         token: str = "",
     ) -> DownloadTask:
         dest_str = str(dest_path)
@@ -158,6 +173,7 @@ class DownloadManager:
                 mmproj_url=mmproj_url,
                 mmproj_dest=str(mmproj_dest) if mmproj_dest else "",
                 mmproj_fallback_url=mmproj_fallback_url,
+                extra_files=list(extra_files or []),
                 total_bytes=max(0, total_bytes),
                 status="downloading",
             )
@@ -217,8 +233,7 @@ class DownloadManager:
             self._spawn_worker_locked(task_id, token=token)
 
     def cancel(self, task_id: str, delete_part: bool = True, wait: bool = True) -> None:
-        dest = ""
-        mm_dest = ""
+        part_candidates: list[Path] = []
         with self._lock:
             task = self._tasks.get(task_id)
             if not task:
@@ -230,8 +245,12 @@ class DownloadManager:
             task.net_mb_s = 0.0
             task.disk_mb_s = 0.0
             task.eta_seconds = None
-            dest = task.dest_path
-            mm_dest = task.mmproj_dest
+            part_candidates.append(Path(task.dest_path + ".part"))
+            if task.mmproj_dest:
+                part_candidates.append(Path(task.mmproj_dest + ".part"))
+            for extra in task.extra_files:
+                if isinstance(extra, dict) and extra.get("dest_path"):
+                    part_candidates.append(Path(str(extra["dest_path"]) + ".part"))
             self._save_state_locked()
 
         t_old = self._threads.get(task_id)
@@ -240,8 +259,8 @@ class DownloadManager:
                 def _cleanup() -> None:
                     if t_old and t_old.is_alive():
                         t_old.join(timeout=2.0)
-                    for candidate in (Path(dest + ".part"), Path(mm_dest + ".part") if mm_dest else None):
-                        if candidate and candidate.is_file():
+                    for candidate in part_candidates:
+                        if candidate.is_file():
                             try:
                                 candidate.unlink()
                             except OSError:
@@ -254,8 +273,8 @@ class DownloadManager:
             t_old.join(timeout=2.0)
 
         if delete_part:
-            for candidate in (Path(dest + ".part"), Path(mm_dest + ".part") if mm_dest else None):
-                if candidate and candidate.is_file():
+            for candidate in part_candidates:
+                if candidate.is_file():
                     try:
                         candidate.unlink()
                     except OSError:
@@ -293,6 +312,8 @@ class DownloadManager:
         track_main_progress: bool,
         fallback_url: str = "",
         expected_total: int = 0,
+        progress_offset: int = 0,
+        overall_total: int = 0,
     ) -> str:
         """Download or resume one file. Returns 'completed' | 'paused' | 'cancelled'."""
         dest.parent.mkdir(parents=True, exist_ok=True)
@@ -301,12 +322,13 @@ class DownloadManager:
             actual = dest.stat().st_size
             if expected_total <= 0 or actual == expected_total:
                 if track_main_progress:
+                    eff_done = progress_offset + actual
+                    eff_total = overall_total if overall_total > 0 else eff_done
                     with self._lock:
                         t = self._tasks.get(task_id)
                         if t:
-                            t.bytes_downloaded = actual
-                            if t.total_bytes == 0:
-                                t.total_bytes = actual
+                            t.bytes_downloaded = eff_done
+                            t.total_bytes = max(t.total_bytes, eff_total)
                 return "completed"
 
         opener = urllib.request.build_opener(_StripAuthRedirectHandler())
@@ -354,12 +376,13 @@ class DownloadManager:
                         total_size = content_len
 
                     if track_main_progress:
+                        eff_total = overall_total if overall_total > 0 else (progress_offset + total_size)
                         with self._lock:
                             t = self._tasks.get(task_id)
                             if t:
-                                t.bytes_downloaded = existing
-                                if total_size > 0:
-                                    t.total_bytes = total_size
+                                t.bytes_downloaded = progress_offset + existing
+                                if eff_total > 0:
+                                    t.total_bytes = max(t.total_bytes, eff_total)
                                 expected_total = max(expected_total, total_size)
 
                     downloaded = existing
@@ -426,20 +449,22 @@ class DownloadManager:
                                 throttle_start = time.monotonic()
 
                             if track_main_progress:
+                                eff_done = progress_offset + downloaded
+                                eff_total = overall_total if overall_total > 0 else (progress_offset + total_size)
                                 now = time.monotonic()
                                 net_elapsed = max(1e-6, now - win_net_start)
                                 if net_elapsed >= 0.35 or win_bytes >= read_size * 4:
                                     net_mb_s = (win_bytes / (1024 * 1024)) / net_elapsed
                                     disk_mb_s = (win_bytes / (1024 * 1024)) / max(1e-5, win_disk_time)
                                     eta: int | None = None
-                                    if total_size > downloaded and net_mb_s > 0.01:
-                                        eta = int((total_size - downloaded) / (net_mb_s * 1024 * 1024))
+                                    if eff_total > eff_done and net_mb_s > 0.01:
+                                        eta = int((eff_total - eff_done) / (net_mb_s * 1024 * 1024))
                                     with self._lock:
                                         t = self._tasks.get(task_id)
                                         if t:
-                                            t.bytes_downloaded = downloaded
-                                            if total_size > 0:
-                                                t.total_bytes = total_size
+                                            t.bytes_downloaded = eff_done
+                                            if eff_total > 0:
+                                                t.total_bytes = max(t.total_bytes, eff_total)
                                             t.net_mb_s = round(net_mb_s, 2)
                                             t.disk_mb_s = round(disk_mb_s, 2)
                                             t.eta_seconds = eta
@@ -469,7 +494,7 @@ class DownloadManager:
                                     with self._lock:
                                         t = self._tasks.get(task_id)
                                         if t:
-                                            t.bytes_downloaded = downloaded
+                                            t.bytes_downloaded = eff_done
 
                 if slow_reconnect:
                     continue
@@ -481,8 +506,9 @@ class DownloadManager:
                         t = self._tasks.get(task_id)
                         if t:
                             final_size = dest.stat().st_size if dest.is_file() else downloaded
-                            t.bytes_downloaded = final_size
-                            t.total_bytes = max(t.total_bytes, final_size)
+                            eff_done = progress_offset + final_size
+                            t.bytes_downloaded = eff_done
+                            t.total_bytes = max(t.total_bytes, overall_total or eff_done)
                 return "completed"
 
             except urllib.error.HTTPError as exc:
@@ -494,6 +520,13 @@ class DownloadManager:
                         except Exception:
                             pass
                         part_path.replace(dest)
+                        if track_main_progress:
+                            with self._lock:
+                                t = self._tasks.get(task_id)
+                                if t:
+                                    eff_done = progress_offset + part_size
+                                    t.bytes_downloaded = eff_done
+                                    t.total_bytes = max(t.total_bytes, overall_total or eff_done)
                         return "completed"
                     if not stale_416_retried:
                         stale_416_retried = True
@@ -533,17 +566,48 @@ class DownloadManager:
             if not task_snapshot:
                 return
             try:
-                outcome = self._stream_file(
-                    task_id=task_id,
-                    url=task_snapshot.url,
-                    dest=Path(task_snapshot.dest_path),
-                    token=token,
-                    pause_ev=pause_ev,
-                    cancel_ev=cancel_ev,
-                    track_main_progress=True,
-                    fallback_url=task_snapshot.fallback_url,
-                    expected_total=task_snapshot.total_bytes,
-                )
+                extra_list = [e for e in task_snapshot.extra_files if isinstance(e, dict) and e.get("url") and e.get("dest_path")]
+                all_extra_sized = bool(extra_list) and all(int(e.get("total_bytes") or 0) > 0 for e in extra_list)
+                if not extra_list:
+                    primary_expected = task_snapshot.total_bytes
+                elif all_extra_sized:
+                    extra_sum = sum(int(e.get("total_bytes") or 0) for e in extra_list)
+                    primary_expected = max(0, task_snapshot.total_bytes - extra_sum)
+                else:
+                    primary_expected = 0
+
+                main_files: list[tuple[str, str, Path, int]] = [
+                    (task_snapshot.url, task_snapshot.fallback_url, Path(task_snapshot.dest_path), primary_expected)
+                ]
+                for extra in extra_list:
+                    main_files.append((
+                        str(extra["url"]),
+                        str(extra.get("fallback_url") or ""),
+                        Path(str(extra["dest_path"])),
+                        int(extra.get("total_bytes") or 0),
+                    ))
+
+                completed_bytes = 0
+                overall_total = task_snapshot.total_bytes if all_extra_sized or not extra_list else 0
+                outcome = "completed"
+                for f_url, f_fallback, f_dest, f_expected in main_files:
+                    outcome = self._stream_file(
+                        task_id=task_id,
+                        url=f_url,
+                        dest=f_dest,
+                        token=token,
+                        pause_ev=pause_ev,
+                        cancel_ev=cancel_ev,
+                        track_main_progress=True,
+                        fallback_url=f_fallback,
+                        expected_total=f_expected,
+                        progress_offset=completed_bytes,
+                        overall_total=overall_total,
+                    )
+                    if outcome != "completed":
+                        break
+                    completed_bytes += f_dest.stat().st_size if f_dest.is_file() else f_expected
+
                 if outcome == "completed" and task_snapshot.mmproj_url and task_snapshot.mmproj_dest:
                     outcome = self._stream_file(
                         task_id=task_id,

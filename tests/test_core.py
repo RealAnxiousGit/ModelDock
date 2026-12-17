@@ -19,6 +19,7 @@ from modeldock.config import (
     AppSettings,
     ModelEntry,
     _discover_default_models,
+    _is_auxiliary_gguf,
     load_config,
     save_config,
 )
@@ -28,6 +29,7 @@ from modeldock.hf_api import (
     HFModelSummary,
     HFRepoFile,
     OfflineError,
+    fetch_repo_gguf_files,
     format_transfer_rate,
     is_nsfw_model,
     is_recommended_repo_for_gpu,
@@ -37,7 +39,7 @@ from modeldock.hf_api import (
     search_gguf_models,
 )
 from modeldock.mcp_server import MCP_SERVER_NAME, build_mcp_config_dict, build_mcp_config_json, handle_rpc_request
-from modeldock.runner import build_llama_args
+from modeldock.runner import build_llama_args, start_model_server
 from modeldock.tray import CMD_EXIT, CMD_OPEN, build_tray_hmenu, destroy_hmenu, inspect_hmenu_items
 from modeldock.ui.motion import _ease_out_cubic
 from modeldock.updater import is_newer_version, parse_semver
@@ -727,6 +729,123 @@ class TestModelDockCore(unittest.TestCase):
             self.assertTrue(ok)
             self.assertTrue(lnk.is_file())
             self.assertEqual(read_shortcut_app_id(lnk), APP_USER_MODEL_ID)
+
+    def test_split_gguf_grouping_and_combined_vram(self) -> None:
+        from unittest.mock import patch
+        from modeldock import hf_api
+
+        shard1_bytes = 3_990_000_000
+        shard2_bytes = 1_450_000_000
+        tree_payload = json.dumps([
+            {"type": "file", "path": "sample-coder-q5_k_m-00002-of-00002.gguf", "size": shard2_bytes},
+            {"type": "file", "path": "sample-coder-q5_k_m-00001-of-00002.gguf", "size": shard1_bytes},
+            {"type": "file", "path": "sample-coder-q4_k_m.gguf", "size": 4_680_000_000},
+        ]).encode("utf-8")
+
+        def fake_request(url: str, token: str = "", timeout: float = 12.0) -> bytes:
+            if "/tree/" in url:
+                return tree_payload
+            return b"Sample coder model card"
+
+        with patch.object(hf_api, "_request_bytes", side_effect=fake_request):
+            files, mmprojs, _readme = fetch_repo_gguf_files("sample-org/Sample-Coder-GGUF")
+
+        self.assertEqual(mmprojs, [])
+        self.assertEqual(len(files), 2)
+        split_entry = next(f for f in files if "00001-of-00002" in f.filename)
+        expected_total = shard1_bytes + shard2_bytes
+        self.assertEqual(split_entry.size_bytes, expected_total)
+        self.assertEqual(len(split_entry.extra_shards), 1)
+        self.assertEqual(split_entry.extra_shards[0][0], "sample-coder-q5_k_m-00002-of-00002.gguf")
+        self.assertEqual(split_entry.extra_shards[0][2], shard2_bytes)
+        expected_mb = int(int(expected_total / (1024 * 1024)) * 1.18) + 900
+        self.assertEqual(split_entry.estimated_vram_mb, expected_mb)
+
+    def test_split_gguf_multishard_download_completion(self) -> None:
+        shard1 = b"SHARD_ONE_DATA_" * 8000
+        shard2 = b"SHARD_TWO_DATA_" * 6000
+        h1 = hashlib.sha256(shard1).hexdigest()
+        h2 = hashlib.sha256(shard2).hexdigest()
+
+        class ShardHandler(BaseHTTPRequestHandler):
+            def do_GET(self) -> None:
+                body = shard1 if self.path.endswith("00001-of-00002.gguf") else shard2
+                rng = self.headers.get("Range")
+                start = int(rng.split("=", 1)[1].split("-", 1)[0]) if (rng and rng.startswith("bytes=")) else 0
+                chunk = body[start:]
+                if start > 0:
+                    self.send_response(206)
+                    self.send_header("Content-Range", f"bytes {start}-{len(body)-1}/{len(body)}")
+                else:
+                    self.send_response(200)
+                self.send_header("Content-Length", str(len(chunk)))
+                self.end_headers()
+                self.wfile.write(chunk)
+
+            def log_message(self, format: str, *args) -> None:
+                return
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), ShardHandler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        base = f"http://127.0.0.1:{server.server_port}"
+
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                tmp_path = Path(tmp)
+                done_evt = threading.Event()
+                mgr = DownloadManager(state_file=tmp_path / "dl.json", on_complete=lambda _t: done_evt.set())
+                d1 = tmp_path / "sample-00001-of-00002.gguf"
+                d2 = tmp_path / "sample-00002-of-00002.gguf"
+                total = len(shard1) + len(shard2)
+                task = mgr.start_download(
+                    repo_id="sample/split",
+                    filename="sample-00001-of-00002.gguf",
+                    url=f"{base}/sample-00001-of-00002.gguf",
+                    dest_path=d1,
+                    total_bytes=total,
+                    extra_files=[{
+                        "url": f"{base}/sample-00002-of-00002.gguf",
+                        "fallback_url": "",
+                        "dest_path": str(d2),
+                        "total_bytes": len(shard2),
+                    }],
+                )
+                self.assertTrue(done_evt.wait(timeout=10.0))
+                finished = mgr.get_task(task.task_id)
+                self.assertIsNotNone(finished)
+                self.assertEqual(finished.status, "completed")
+                self.assertEqual(finished.bytes_downloaded, total)
+                self.assertEqual(finished.total_bytes, total)
+                self.assertEqual(hashlib.sha256(d1.read_bytes()).hexdigest(), h1)
+                self.assertEqual(hashlib.sha256(d2.read_bytes()).hexdigest(), h2)
+        finally:
+            server.shutdown()
+            server.server_close()
+
+    def test_split_gguf_discovery_vram_and_missing_shard_error(self) -> None:
+        self.assertFalse(_is_auxiliary_gguf("sample-00001-of-00002.gguf"))
+        self.assertTrue(_is_auxiliary_gguf("sample-00002-of-00002.gguf"))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            fake_server = root / "llama-server.exe"
+            fake_server.write_bytes(b"")
+            p1 = root / "coder-q5-00001-of-00002.gguf"
+            p2 = root / "coder-q5-00002-of-00002.gguf"
+            p1.write_bytes(b"\x00" * (10 * 1024 * 1024))
+
+            cfg = AppConfig()
+            cfg.settings.llama_server_path = str(fake_server)
+            entry = ModelEntry(id="split-coder", name="Split Coder", kind="llama-cpp", path=str(p1))
+
+            with self.assertRaises(FileNotFoundError) as ctx:
+                start_model_server(entry, cfg.settings, 32768)
+            self.assertIn("coder-q5-00002-of-00002.gguf", str(ctx.exception))
+
+            vram_one = estimate_required_vram_mb(entry, 32768, low_vram_mode=False, safety_buffer_mb=600)
+            p2.write_bytes(b"\x00" * (20 * 1024 * 1024))
+            vram_two = estimate_required_vram_mb(entry, 32768, low_vram_mode=False, safety_buffer_mb=600)
+            self.assertGreater(vram_two, vram_one + 15)
 
 
 if __name__ == "__main__":

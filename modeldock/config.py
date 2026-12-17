@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import sys
 import uuid
@@ -337,9 +338,15 @@ def _pair_companion_files(gguf: Path) -> tuple[str, str]:
     return mmproj_path, draft_path
 
 
+_SPLIT_SHARD_RE = re.compile(r"-(\d{5})-of-(\d{5})\.gguf$", re.IGNORECASE)
+
+
 def _is_auxiliary_gguf(name: str) -> bool:
     low = name.lower()
-    return low.startswith("mmproj") or low.startswith("mtp-") or "-draft" in low or "_draft" in low
+    if low.startswith("mmproj") or low.startswith("mtp-") or "-draft" in low or "_draft" in low:
+        return True
+    shard = _SPLIT_SHARD_RE.search(name)
+    return bool(shard and int(shard.group(1)) > 1)
 
 
 def _discover_default_models(search_dirs: list[Path] | None = None, default_port: int = 8080) -> list[ModelEntry]:
