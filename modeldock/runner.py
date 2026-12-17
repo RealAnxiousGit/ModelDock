@@ -369,18 +369,32 @@ def open_web_gui(settings: AppSettings, model: ModelEntry | None = None) -> None
         webbrowser.open(gui_target)
         return
 
-    if gui_target and Path(gui_target).is_file():
-        target_path = Path(gui_target)
-        if target_path.suffix.lower() == ".exe" and target_path.name.lower() != "open-webui.exe":
-            subprocess.Popen(
-                [str(target_path)],
-                cwd=str(target_path.parent),
-                stdin=subprocess.DEVNULL,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-                creationflags=CREATE_NEW_PROCESS_GROUP | DETACHED_PROCESS,
-            )
-            return
+    if gui_target:
+        direct_path = Path(gui_target.strip('"').strip("'"))
+        cmd_parts: list[str] | None = None
+        if direct_path.is_file():
+            cmd_parts = [str(direct_path)]
+        else:
+            try:
+                gui_parts = shlex.split(gui_target, posix=False)
+            except ValueError:
+                gui_parts = []
+            if gui_parts:
+                candidate = Path(gui_parts[0].strip('"').strip("'"))
+                if candidate.is_file():
+                    cmd_parts = [str(candidate), *gui_parts[1:]]
+        if cmd_parts:
+            target_path = Path(cmd_parts[0])
+            if target_path.suffix.lower() == ".exe" and target_path.name.lower() != "open-webui.exe":
+                subprocess.Popen(
+                    cmd_parts,
+                    cwd=str(target_path.parent),
+                    stdin=subprocess.DEVNULL,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    creationflags=CREATE_NEW_PROCESS_GROUP | DETACHED_PROCESS,
+                )
+                return
 
     # If the configured Web UI URL is already listening locally, open it directly in the browser.
     parsed = urllib.parse.urlparse(gui_url)

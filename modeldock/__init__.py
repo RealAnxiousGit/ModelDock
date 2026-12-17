@@ -1,3 +1,3 @@
 APP_NAME = "ModelDock"
-APP_VERSION = "1.2.5"
+APP_VERSION = "1.2.6"
 DEFAULT_REPO = "RealAnxiousGit/ModelDock"

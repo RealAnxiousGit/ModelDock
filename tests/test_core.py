@@ -884,6 +884,17 @@ class TestModelDockCore(unittest.TestCase):
                     self.assertEqual(mock_popen.call_args[0][0], [str(dummy_exe)])
                     mock_browser.assert_not_called()
 
+                settings_exe_with_flags = AppSettings(
+                    preferred_gui=f'"{dummy_exe}" --classic',
+                    preferred_gui_url="",
+                    default_port=port,
+                )
+                with patch("subprocess.Popen") as mock_popen, patch("webbrowser.open") as mock_browser:
+                    open_web_gui(settings_exe_with_flags)
+                    mock_popen.assert_called_once()
+                    self.assertEqual(mock_popen.call_args[0][0], [str(dummy_exe), "--classic"])
+                    mock_browser.assert_not_called()
+
                 settings_bat = AppSettings(
                     preferred_gui=str(dummy_bat),
                     preferred_gui_url=f"http://127.0.0.1:{port}",
