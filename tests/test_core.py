@@ -39,7 +39,7 @@ from modeldock.hf_api import (
     search_gguf_models,
 )
 from modeldock.mcp_server import MCP_SERVER_NAME, build_mcp_config_dict, build_mcp_config_json, handle_rpc_request
-from modeldock.runner import build_llama_args, start_model_server
+from modeldock.runner import build_llama_args, open_web_gui, start_model_server
 from modeldock.tray import CMD_EXIT, CMD_OPEN, build_tray_hmenu, destroy_hmenu, inspect_hmenu_items
 from modeldock.ui.motion import _ease_out_cubic
 from modeldock.updater import is_newer_version, parse_semver
@@ -846,6 +846,56 @@ class TestModelDockCore(unittest.TestCase):
             p2.write_bytes(b"\x00" * (20 * 1024 * 1024))
             vram_two = estimate_required_vram_mb(entry, 32768, low_vram_mode=False, safety_buffer_mb=600)
             self.assertGreater(vram_two, vram_one + 15)
+
+    def test_open_web_gui_launches_desktop_exe_even_when_server_port_open(self) -> None:
+        import socket
+        from unittest.mock import patch
+
+        class QuietHandler(BaseHTTPRequestHandler):
+            def log_message(self, format: str, *args) -> None:
+                return
+
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), QuietHandler)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        port = srv.server_port
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                dummy_exe = root / "Editor.exe"
+                dummy_exe.write_bytes(b"")
+                dummy_bat = root / "launch.bat"
+                dummy_bat.write_text("@echo off\n", encoding="utf-8")
+
+                settings_exe = AppSettings(preferred_gui=str(dummy_exe), preferred_gui_url="", default_port=port)
+                with patch("subprocess.Popen") as mock_popen, patch("webbrowser.open") as mock_browser:
+                    open_web_gui(settings_exe)
+                    mock_popen.assert_called_once()
+                    self.assertEqual(mock_popen.call_args[0][0], [str(dummy_exe)])
+                    mock_browser.assert_not_called()
+
+                settings_exe_with_url = AppSettings(
+                    preferred_gui=str(dummy_exe),
+                    preferred_gui_url=f"http://127.0.0.1:{port}",
+                    default_port=port,
+                )
+                with patch("subprocess.Popen") as mock_popen, patch("webbrowser.open") as mock_browser:
+                    open_web_gui(settings_exe_with_url)
+                    mock_popen.assert_called_once()
+                    self.assertEqual(mock_popen.call_args[0][0], [str(dummy_exe)])
+                    mock_browser.assert_not_called()
+
+                settings_bat = AppSettings(
+                    preferred_gui=str(dummy_bat),
+                    preferred_gui_url=f"http://127.0.0.1:{port}",
+                    default_port=port,
+                )
+                with patch("subprocess.Popen") as mock_popen, patch("webbrowser.open") as mock_browser:
+                    open_web_gui(settings_bat)
+                    mock_browser.assert_called_once_with(f"http://127.0.0.1:{port}")
+                    mock_popen.assert_not_called()
+        finally:
+            srv.shutdown()
+            srv.server_close()
 
 
 if __name__ == "__main__":

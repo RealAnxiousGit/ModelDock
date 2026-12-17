@@ -369,6 +369,19 @@ def open_web_gui(settings: AppSettings, model: ModelEntry | None = None) -> None
         webbrowser.open(gui_target)
         return
 
+    if gui_target and Path(gui_target).is_file():
+        target_path = Path(gui_target)
+        if target_path.suffix.lower() == ".exe" and target_path.name.lower() != "open-webui.exe":
+            subprocess.Popen(
+                [str(target_path)],
+                cwd=str(target_path.parent),
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                creationflags=CREATE_NEW_PROCESS_GROUP | DETACHED_PROCESS,
+            )
+            return
+
     # If the configured Web UI URL is already listening locally, open it directly in the browser.
     parsed = urllib.parse.urlparse(gui_url)
     ui_host = parsed.hostname or "127.0.0.1"
@@ -383,6 +396,9 @@ def open_web_gui(settings: AppSettings, model: ModelEntry | None = None) -> None
             subprocess.Popen(
                 ["cmd.exe", "/c", str(target_path)],
                 cwd=str(target_path.parent),
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
                 creationflags=CREATE_NEW_PROCESS_GROUP | DETACHED_PROCESS | CREATE_NO_WINDOW,
             )
             return
@@ -390,6 +406,9 @@ def open_web_gui(settings: AppSettings, model: ModelEntry | None = None) -> None
             subprocess.Popen(
                 ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(target_path)],
                 cwd=str(target_path.parent),
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
                 creationflags=CREATE_NEW_PROCESS_GROUP | DETACHED_PROCESS | CREATE_NO_WINDOW,
             )
             return
@@ -403,12 +422,18 @@ def open_web_gui(settings: AppSettings, model: ModelEntry | None = None) -> None
             subprocess.Popen(
                 cmd,
                 cwd=str(target_path.parent),
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
                 creationflags=CREATE_NEW_PROCESS_GROUP | DETACHED_PROCESS | CREATE_NO_WINDOW,
             )
             return
         subprocess.Popen(
             [str(target_path)],
             cwd=str(target_path.parent),
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
             creationflags=CREATE_NEW_PROCESS_GROUP | DETACHED_PROCESS,
         )
         return
