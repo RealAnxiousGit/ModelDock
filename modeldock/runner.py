@@ -17,7 +17,16 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from .config import AppSettings, ModelEntry, app_base_dir, cache_dir, config_dir, logs_dir, state_dir
+from .config import (
+    AppSettings,
+    ModelEntry,
+    app_base_dir,
+    cache_dir,
+    config_dir,
+    detect_preferred_gui,
+    logs_dir,
+    state_dir,
+)
 
 CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 CREATE_NEW_PROCESS_GROUP = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
@@ -356,9 +365,75 @@ def stop_model_server(settings: AppSettings) -> None:
         time.sleep(0.4)
 
 
+def _launch_gui_target(target_path: Path, extra_args: list[str] | None = None) -> None:
+    """Launch a local GUI script or executable detached without inheriting stdio pipes."""
+    args = list(extra_args or [])
+    suffix = target_path.suffix.lower()
+    if suffix in {".bat", ".cmd"}:
+        subprocess.Popen(
+            ["cmd.exe", "/c", str(target_path), *args],
+            cwd=str(target_path.parent),
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            creationflags=CREATE_NEW_PROCESS_GROUP | DETACHED_PROCESS | CREATE_NO_WINDOW,
+        )
+        return
+    if suffix == ".ps1":
+        subprocess.Popen(
+            ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(target_path), *args],
+            cwd=str(target_path.parent),
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            creationflags=CREATE_NEW_PROCESS_GROUP | DETACHED_PROCESS | CREATE_NO_WINDOW,
+        )
+        return
+    if target_path.name.lower() in {"open-webui.exe", "open-webui"}:
+        sibling_py = target_path.with_name("python.exe")
+        cmd = (
+            [str(sibling_py), "-c", "import sys; from open_webui import app; sys.exit(app())", "serve", *args]
+            if sibling_py.is_file()
+            else [str(target_path), "serve", *args]
+        )
+        subprocess.Popen(
+            cmd,
+            cwd=str(target_path.parent),
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            creationflags=CREATE_NEW_PROCESS_GROUP | DETACHED_PROCESS | CREATE_NO_WINDOW,
+        )
+        return
+    subprocess.Popen(
+        [str(target_path), *args],
+        cwd=str(target_path.parent),
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        creationflags=CREATE_NEW_PROCESS_GROUP | DETACHED_PROCESS,
+    )
+
+
 def open_web_gui(settings: AppSettings, model: ModelEntry | None = None) -> None:
     if model and model.web_ui_url.strip():
-        webbrowser.open(model.web_ui_url.strip())
+        override = model.web_ui_url.strip()
+        if override.lower().startswith(("http://", "https://")):
+            parsed_ov = urllib.parse.urlparse(override)
+            ov_host = parsed_ov.hostname or "127.0.0.1"
+            ov_port = parsed_ov.port or (443 if parsed_ov.scheme == "https" else 80)
+            if ov_host in {"127.0.0.1", "localhost"} and not _port_open(ov_host, ov_port):
+                det_gui, det_url = detect_preferred_gui()
+                if det_gui and Path(det_gui).is_file() and det_url.rstrip("/") == override.rstrip("/"):
+                    _launch_gui_target(Path(det_gui))
+                    return
+            webbrowser.open(override)
+            return
+        override_path = Path(override.strip('"').strip("'"))
+        if override_path.is_file():
+            _launch_gui_target(override_path)
+            return
+        webbrowser.open(override)
         return
 
     gui_target = settings.preferred_gui.strip()
@@ -386,14 +461,7 @@ def open_web_gui(settings: AppSettings, model: ModelEntry | None = None) -> None
         if cmd_parts:
             target_path = Path(cmd_parts[0])
             if target_path.suffix.lower() == ".exe" and target_path.name.lower() != "open-webui.exe":
-                subprocess.Popen(
-                    cmd_parts,
-                    cwd=str(target_path.parent),
-                    stdin=subprocess.DEVNULL,
-                    stdout=subprocess.DEVNULL,
-                    stderr=subprocess.DEVNULL,
-                    creationflags=CREATE_NEW_PROCESS_GROUP | DETACHED_PROCESS,
-                )
+                _launch_gui_target(target_path, cmd_parts[1:])
                 return
 
     # If the configured Web UI URL is already listening locally, open it directly in the browser.
@@ -405,51 +473,7 @@ def open_web_gui(settings: AppSettings, model: ModelEntry | None = None) -> None
         return
 
     if gui_target and Path(gui_target).is_file():
-        target_path = Path(gui_target)
-        if target_path.suffix.lower() in {".bat", ".cmd"}:
-            subprocess.Popen(
-                ["cmd.exe", "/c", str(target_path)],
-                cwd=str(target_path.parent),
-                stdin=subprocess.DEVNULL,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-                creationflags=CREATE_NEW_PROCESS_GROUP | DETACHED_PROCESS | CREATE_NO_WINDOW,
-            )
-            return
-        if target_path.suffix.lower() == ".ps1":
-            subprocess.Popen(
-                ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(target_path)],
-                cwd=str(target_path.parent),
-                stdin=subprocess.DEVNULL,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-                creationflags=CREATE_NEW_PROCESS_GROUP | DETACHED_PROCESS | CREATE_NO_WINDOW,
-            )
-            return
-        if target_path.name.lower() in {"open-webui.exe", "open-webui"}:
-            sibling_py = target_path.with_name("python.exe")
-            cmd = (
-                [str(sibling_py), "-c", "import sys; from open_webui import app; sys.exit(app())", "serve"]
-                if sibling_py.is_file()
-                else [str(target_path), "serve"]
-            )
-            subprocess.Popen(
-                cmd,
-                cwd=str(target_path.parent),
-                stdin=subprocess.DEVNULL,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-                creationflags=CREATE_NEW_PROCESS_GROUP | DETACHED_PROCESS | CREATE_NO_WINDOW,
-            )
-            return
-        subprocess.Popen(
-            [str(target_path)],
-            cwd=str(target_path.parent),
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            creationflags=CREATE_NEW_PROCESS_GROUP | DETACHED_PROCESS,
-        )
+        _launch_gui_target(Path(gui_target))
         return
 
     webbrowser.open(gui_url)

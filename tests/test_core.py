@@ -908,6 +908,64 @@ class TestModelDockCore(unittest.TestCase):
             srv.shutdown()
             srv.server_close()
 
+    def test_per_model_web_ui_url_autostarts_local_gui_launcher(self) -> None:
+        import socket
+        from unittest.mock import patch
+
+        class QuietHandler(BaseHTTPRequestHandler):
+            def log_message(self, format: str, *args) -> None:
+                return
+
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), QuietHandler)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        open_port = srv.server_port
+
+        sock = socket.socket()
+        sock.bind(("127.0.0.1", 0))
+        closed_port = sock.getsockname()[1]
+        sock.close()
+
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                dummy_exe = root / "Editor.exe"
+                dummy_exe.write_bytes(b"")
+                dummy_bat = root / "Start-WebUI.bat"
+                dummy_bat.write_text("@echo off\n", encoding="utf-8")
+
+                settings = AppSettings(preferred_gui=f'"{dummy_exe}" --classic', preferred_gui_url="")
+                closed_model = ModelEntry(
+                    id="chat-model",
+                    name="Chat Model",
+                    web_ui_url=f"http://127.0.0.1:{closed_port}",
+                )
+                with (
+                    patch("modeldock.runner.detect_preferred_gui", return_value=(str(dummy_bat), f"http://127.0.0.1:{closed_port}")),
+                    patch("subprocess.Popen") as mock_popen,
+                    patch("webbrowser.open") as mock_browser,
+                ):
+                    open_web_gui(settings, closed_model)
+                    mock_popen.assert_called_once()
+                    self.assertEqual(mock_popen.call_args[0][0], ["cmd.exe", "/c", str(dummy_bat)])
+                    mock_browser.assert_not_called()
+
+                open_model = ModelEntry(
+                    id="chat-model-open",
+                    name="Chat Model",
+                    web_ui_url=f"http://127.0.0.1:{open_port}",
+                )
+                with (
+                    patch("modeldock.runner.detect_preferred_gui", return_value=(str(dummy_bat), f"http://127.0.0.1:{open_port}")),
+                    patch("subprocess.Popen") as mock_popen,
+                    patch("webbrowser.open") as mock_browser,
+                ):
+                    open_web_gui(settings, open_model)
+                    mock_browser.assert_called_once_with(f"http://127.0.0.1:{open_port}")
+                    mock_popen.assert_not_called()
+        finally:
+            srv.shutdown()
+            srv.server_close()
+
 
 if __name__ == "__main__":
     unittest.main()
